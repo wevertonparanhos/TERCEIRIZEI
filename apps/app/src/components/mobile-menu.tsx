@@ -61,7 +61,7 @@ export function MobileMenu({
         createPortal(
         <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
           <button type="button" aria-label="Fechar menu" className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-surface shadow-xl">
+          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-surface pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] shadow-xl">
             <div className="flex items-center justify-between px-4 pb-1 pt-4">
               {/* No tema escuro a logo (texto navy) ganha um cartão branco para continuar legível. */}
               <div className="flex h-12 items-center rounded-xl px-3 dark:bg-white">

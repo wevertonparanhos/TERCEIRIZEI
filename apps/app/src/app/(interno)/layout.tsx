@@ -177,7 +177,7 @@ export default async function InternoLayout({ children }: { children: React.Reac
         </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-14 flex-none items-center justify-end gap-1 border-b border-border bg-bg/80 px-3 backdrop-blur sm:px-6 print:hidden">
+        <header className="sticky top-0 z-20 flex h-[calc(3.5rem+env(safe-area-inset-top))] flex-none items-center justify-end gap-1 border-b border-border bg-bg/80 px-3 pt-[env(safe-area-inset-top)] backdrop-blur sm:px-6 print:hidden">
           <MobileMenu groups={navGroups} userName={user.name} userInitials={initials(user.name)} roleLabel={ROLE_LABELS[user.role]} />
           <div className="flex items-center md:mr-4 md:flex-1">
             <CommandPalette links={commandLinks} createActions={createActions} search={searchCommand} />

@@ -89,7 +89,7 @@ export function PortalShell({
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Celular: barra superior */}
-        <header className="sticky top-0 z-30 flex h-14 flex-none items-center justify-between border-b border-border bg-surface/95 px-4 backdrop-blur md:hidden">
+        <header className="sticky top-0 z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] flex-none items-center justify-between border-b border-border bg-surface/95 px-4 pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
           <button
             type="button"
             aria-label="Abrir menu"
@@ -102,14 +102,14 @@ export function PortalShell({
           {themeToggle}
         </header>
 
-        <main className="flex-1 overflow-x-hidden">{children}</main>
+        <main className="flex-1 overflow-x-hidden pb-[env(safe-area-inset-bottom)]">{children}</main>
       </div>
 
       {/* Celular: menu por cima */}
       {open && (
         <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal="true">
           <button type="button" aria-label="Fechar menu" className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-surface shadow-xl">
+          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-surface pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] shadow-xl">
             <div className="flex items-start justify-between gap-2 border-b border-border px-4 py-4">
               {brand}
               <button

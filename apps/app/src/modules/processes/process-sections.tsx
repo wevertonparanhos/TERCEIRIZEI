@@ -85,7 +85,7 @@ export function ProcessSections({ sections, initialKey }: { sections: ProcessSec
       </nav>
       <nav
         aria-label="Partes da tarefa"
-        className="sticky top-14 z-10 -mx-1 flex gap-1 overflow-x-auto rounded-xl border border-border/70 bg-surface/95 p-1 shadow-sm backdrop-blur [scrollbar-width:none] xl:hidden [&::-webkit-scrollbar]:hidden"
+        className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-10 -mx-1 flex gap-1 overflow-x-auto rounded-xl border border-border/70 bg-surface/95 p-1 shadow-sm backdrop-blur [scrollbar-width:none] xl:hidden [&::-webkit-scrollbar]:hidden"
       >
         {sections.map((s) => navItem(s, true))}
       </nav>

@@ -10,8 +10,11 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Terceirizei OS" },
 };
 
+// viewportFit "cover": instalado na tela inicial do iPhone, o app ocupa a tela toda; as barras de cima e de baixo
+// usam env(safe-area-inset-*) para não ficar embaixo do relógio/Dynamic Island nem da barra de início.
 export const viewport: Viewport = {
   themeColor: "#1B2558",
+  viewportFit: "cover",
 };
 
 const THEME_INIT_SCRIPT = `
