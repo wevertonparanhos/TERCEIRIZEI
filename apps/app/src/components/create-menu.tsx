@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown, Plus } from "lucide-react";
+import { openCreateInPlace } from "@/lib/create-intent";
 
 export type CreateAction = { href: string; label: string; hint: string };
 
@@ -36,6 +37,7 @@ export function CreateMenu({ actions }: { actions: CreateAction[] }) {
     return (
       <Link
         href={actions[0].href}
+        onClick={(e) => openCreateInPlace(actions[0].href, pathname) && e.preventDefault()}
         className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-brand-orange text-sm font-semibold text-white shadow-sm transition-all hover:brightness-105 active:scale-[0.98]"
       >
         <Plus className="h-4 w-4" strokeWidth={2.6} /> {actions[0].label}
@@ -62,7 +64,11 @@ export function CreateMenu({ actions }: { actions: CreateAction[] }) {
               key={a.href}
               href={a.href}
               role="menuitem"
-              onClick={() => setOpen(false)}
+              onClick={(e) => {
+                setOpen(false);
+                // Já está na tela: abre o formulário aqui mesmo (o link não navegaria de novo).
+                if (openCreateInPlace(a.href, pathname)) e.preventDefault();
+              }}
               className="flex flex-col rounded-lg px-3 py-2 transition-colors hover:bg-surface-alt"
             >
               <span className="text-sm font-semibold text-ink">{a.label}</span>

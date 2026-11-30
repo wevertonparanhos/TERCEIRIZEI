@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
+import { useCreateIntent } from "@/lib/create-intent";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,15 @@ export function ProposalsToolbar({
   const [clientId, setClientId] = useState("");
   const [templateId, setTemplateId] = useState("");
   const [templateName, setTemplateName] = useState("");
+  useCreateIntent(
+    "proposta",
+    useCallback(() => {
+      setTemplateId("");
+      setTitle("");
+      setDialog("nova");
+    }, []),
+    autoOpen
+  );
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
+import { useCreateIntent } from "@/lib/create-intent";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,7 @@ export function NewClientWizard({
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(autoOpen);
+  useCreateIntent("cliente", useCallback(() => setOpen(true), []), autoOpen);
   const [step, setStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);

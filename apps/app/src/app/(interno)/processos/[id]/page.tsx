@@ -93,9 +93,8 @@ import {
 const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const isoDay = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "");
 
-// Ordem das partes na página única (como no novo layout aprovado): o que se usa no dia a dia primeiro;
-// a conversa (que cresce muito) vem depois das partes curtas, e o índice leva direto a ela.
-const TAB_ORDER = ["detalhes", "checklist", "financeiro", "impedimentos", "entregas", "atividade", "cliente"];
+// Ordem das partes na página única: Atividade logo depois de Detalhes (pedido do usuário), depois o resto.
+const TAB_ORDER = ["detalhes", "atividade", "checklist", "financeiro", "impedimentos", "entregas", "cliente"];
 const sortTabs = <T extends { key: string }>(tabs: T[]): T[] =>
   [...tabs].sort((a, b) => TAB_ORDER.indexOf(a.key) - TAB_ORDER.indexOf(b.key));
 

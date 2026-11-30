@@ -8,6 +8,7 @@ import { BellRing, ClipboardList, DollarSign, Menu, Plus, Search, Sun, X } from 
 import { OPEN_MOBILE_MENU_EVENT } from "@/components/mobile-menu";
 import { OPEN_SEARCH_EVENT } from "@/components/command-palette";
 import type { CreateAction } from "@/components/create-menu";
+import { openCreateInPlace } from "@/lib/create-intent";
 
 function isActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
@@ -103,7 +104,13 @@ export function MobileBottomNav({
                 </button>
               </div>
               {createActions.map((a) => (
-                <Link key={a.href} href={a.href} onClick={() => setSheetOpen(false)} className="flex items-center gap-3 rounded-2xl px-3 py-3 active:bg-surface-alt">
+                <Link
+                  key={a.href}
+                  href={a.href}
+                  onClick={(e) => {
+                    setSheetOpen(false);
+                    if (openCreateInPlace(a.href, pathname)) e.preventDefault();
+                  }} className="flex items-center gap-3 rounded-2xl px-3 py-3 active:bg-surface-alt">
                   <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-brand-orange/15 text-brand-orange">
                     <Plus className="h-5 w-5" />
                   </span>

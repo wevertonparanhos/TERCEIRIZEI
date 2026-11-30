@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { useCreateIntent } from "@/lib/create-intent";
 import { useRouter } from "next/navigation";
 import { Plus, X, FileText, Check, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -88,6 +89,7 @@ export function NewTaskWizard({
   const initialWorkspace = workspaces.find((w) => w.id === defaultWorkspaceId) ?? workspaces[0];
 
   const [open, setOpen] = useState(autoOpen);
+  useCreateIntent("tarefa", useCallback(() => setOpen(true), []), autoOpen);
   const [step, setStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
