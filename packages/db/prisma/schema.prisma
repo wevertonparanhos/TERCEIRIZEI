@@ -234,6 +234,8 @@ model Client {
   tenantId    String     @map("tenant_id") @db.Uuid
   ownerUserId String?    @map("owner_user_id") @db.Uuid
   name        String
+  /// Responsável do lado do cliente (texto livre)
+  contactName String?    @map("contact_name")
   fantasyName String?    @map("fantasy_name")
   type        ClientType @default(PJ)
   doc         String?

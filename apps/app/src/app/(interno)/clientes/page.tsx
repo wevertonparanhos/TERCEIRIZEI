@@ -82,6 +82,7 @@ export default async function ClientesPage({
       id: c.id,
       name: c.name,
       fantasyName: c.fantasyName,
+      contactName: c.contactName,
       status: c.status,
       ownerName: c.owner?.name ?? null,
       tasks: c.processes.length,
@@ -89,7 +90,7 @@ export default async function ClientesPage({
       pending,
       hasLatePayment,
       hasLateTask,
-      search: `${c.name} ${c.fantasyName ?? ""} ${c.doc ?? ""} ${c.email ?? ""}`.toLowerCase(),
+      search: `${c.name} ${c.fantasyName ?? ""} ${c.contactName ?? ""} ${c.doc ?? ""} ${c.email ?? ""}`.toLowerCase(),
     };
   });
 
@@ -193,7 +194,7 @@ export default async function ClientesPage({
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-ink group-hover:text-accent">{c.name}</p>
-                  <p className="truncate text-xs text-muted-soft">{c.fantasyName ?? c.ownerName ?? "—"}</p>
+                  <p className="truncate text-xs text-muted-soft">{c.contactName ?? c.fantasyName ?? c.ownerName ?? "—"}</p>
                 </div>
                 <Badge variant={c.status === "ativo" ? "success" : c.status === "lead" ? "info" : "neutral"}>
                   {c.status === "ativo" ? "Ativo" : c.status === "lead" ? "Lead" : "Inativo"}

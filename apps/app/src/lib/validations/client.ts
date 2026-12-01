@@ -1,10 +1,13 @@
 import { z } from "zod";
 import { isValidCpfCnpj } from "./document";
 
+// Cadastro simplificado na tela: Nome, Responsável, CNPJ, Telefone, E-mail e Observações. Os demais campos
+// continuam no banco (clientes antigos) e são opcionais aqui; o tipo PF/PJ sai do tamanho do documento.
 export const clientSchema = z.object({
-  name: z.string().min(2, "Informe o nome ou razão social."),
+  name: z.string().min(2, "Informe o nome do cliente."),
+  contactName: z.string().max(200).optional(),
   fantasyName: z.string().optional(),
-  type: z.enum(["PF", "PJ"]),
+  type: z.enum(["PF", "PJ"]).optional(),
   // Opcionais: vazio vira NULL no banco (nunca texto vazio, que colidiria na
   // constraint única). Se preenchido, precisa ser válido.
   doc: z
@@ -19,10 +22,15 @@ export const clientSchema = z.object({
   city: z.string().optional(),
   state: z.string().optional(),
   notes: z.string().optional(),
-  status: z.enum(["ativo", "inativo", "lead"]),
+  status: z.enum(["ativo", "inativo", "lead"]).optional(),
   ownerUserId: z.string().uuid().optional().or(z.literal("")),
 });
 export type ClientInput = z.infer<typeof clientSchema>;
+
+/** PF quando o documento tem 11 dígitos (CPF); senão PJ. */
+export function clientTypeFromDoc(doc: string | null | undefined): "PF" | "PJ" {
+  return (doc ?? "").replace(/\D/g, "").length === 11 ? "PF" : "PJ";
+}
 
 export const clientContactSchema = z.object({
   name: z.string().min(2, "Informe o nome do contato."),

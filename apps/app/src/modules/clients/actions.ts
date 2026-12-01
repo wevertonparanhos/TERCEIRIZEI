@@ -11,6 +11,7 @@ import {
   clientSchema,
   clientContactSchema,
   companySchema,
+  clientTypeFromDoc,
   type ClientInput,
   type ClientContactInput,
   type CompanyInput,
@@ -40,13 +41,15 @@ export async function createClient(input: ClientInput) {
 
   let client;
   try {
+    const doc = data.doc ? data.doc.replace(/\D/g, "") : null;
     client = await prisma.client.create({
       data: {
         tenantId: user.tenantId,
-        name: data.name,
+        name: data.name.trim(),
+        contactName: data.contactName?.trim() || null,
         fantasyName: data.fantasyName || null,
-        type: data.type,
-        doc: data.doc ? data.doc.replace(/\D/g, "") : null,
+        type: data.type ?? clientTypeFromDoc(doc),
+        doc,
         email: data.email || null,
         phone: data.phone || null,
         whatsapp: data.whatsapp || null,
@@ -55,7 +58,7 @@ export async function createClient(input: ClientInput) {
         city: data.city || null,
         state: data.state || null,
         notes: data.notes || null,
-        status: data.status,
+        status: data.status ?? "ativo",
         ownerUserId: data.ownerUserId || null,
       },
     });
@@ -82,23 +85,19 @@ export async function updateClient(clientId: string, input: ClientInput) {
 
   let result;
   try {
+    // Só os campos da tela (Nome, Responsável, CNPJ, Telefone, E-mail, Observações): os outros que o
+    // cliente já tinha (endereço, WhatsApp, status...) ficam como estão.
+    const doc = data.doc ? data.doc.replace(/\D/g, "") : null;
     result = await prisma.client.updateMany({
       where: { id: clientId, tenantId: user.tenantId },
       data: {
-        name: data.name,
-        fantasyName: data.fantasyName || null,
-        type: data.type,
-        doc: data.doc ? data.doc.replace(/\D/g, "") : null,
+        name: data.name.trim(),
+        contactName: data.contactName?.trim() || null,
+        doc,
+        ...(doc ? { type: clientTypeFromDoc(doc) } : {}),
         email: data.email || null,
         phone: data.phone || null,
-        whatsapp: data.whatsapp || null,
-        address: data.address || null,
-        zipCode: data.zipCode || null,
-        city: data.city || null,
-        state: data.state || null,
         notes: data.notes || null,
-        status: data.status,
-        ownerUserId: data.ownerUserId || null,
       },
     });
   } catch (err) {
@@ -114,7 +113,6 @@ export async function updateClient(clientId: string, input: ClientInput) {
     entityType: "client",
     entityId: clientId,
     description: `Cliente "${data.name}" atualizado.`,
-    metadata: { status: data.status },
   });
 
   revalidatePath(`/clientes/${clientId}`);
@@ -125,7 +123,7 @@ export type DeleteClientResult = { ok: true } | { ok: false; error: string };
 
 /** Excluir cliente de vez (administrador/gestor). Só cliente sem histórico: se tem tarefas (mesmo arquivadas),
  * faturas, documentos, propostas, licenças, tarefas recorrentes, pedidos do portal ou acesso ao portal, a
- * exclusão é bloqueada com o motivo — nesses casos o caminho é marcar como Inativo. Contatos, empresas,
+ * exclusão é bloqueada com o motivo. Contatos, empresas,
  * etiquetas, anotações e conversas do cliente vão junto. */
 export async function deleteClient(clientId: string): Promise<DeleteClientResult> {
   try {
@@ -161,7 +159,7 @@ export async function deleteClient(clientId: string): Promise<DeleteClientResult
     if (blockers.length > 0) {
       return {
         ok: false,
-        error: `Não dá para excluir: este cliente tem ${blockers.join(", ")}. Para tirá-lo da lista sem perder o histórico, mude o status para Inativo.`,
+        error: `Não dá para excluir: este cliente tem ${blockers.join(", ")}. Cliente que já tem histórico no sistema não pode ser excluído.`,
       };
     }
 
@@ -178,7 +176,7 @@ export async function deleteClient(clientId: string): Promise<DeleteClientResult
     return { ok: true };
   } catch (err) {
     console.error("[clientes] excluir falhou:", err);
-    return { ok: false, error: "Não foi possível excluir o cliente. Se ele já foi usado no sistema, mude o status para Inativo." };
+    return { ok: false, error: "Não foi possível excluir o cliente. Tente de novo." };
   }
 }
 

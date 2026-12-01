@@ -126,6 +126,8 @@ export default async function ProcessoDetalhePage({
           city: true,
           state: true,
           contacts: { orderBy: { createdAt: "asc" }, select: { id: true, name: true, role: true, email: true, phone: true } },
+          contactName: true,
+          notes: true,
         },
       },
       company: {
@@ -584,6 +586,44 @@ export default async function ProcessoDetalhePage({
           </div>
 
           <aside className="space-y-4">
+            {/* Dados do cliente à mão dentro da tarefa (sem precisar abrir a ficha do cliente). */}
+            <section className="space-y-2.5 rounded-2xl border border-border/70 bg-surface p-4 shadow-sm">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-ink">Sobre o cliente</h2>
+                <Link href={`/clientes/${process.client.id}`} className="text-xs font-semibold text-accent hover:underline">
+                  Abrir ficha
+                </Link>
+              </div>
+              <p className="text-sm font-medium text-ink">{process.client.name}</p>
+              <dl className="space-y-1 text-xs">
+                {process.client.contactName && (
+                  <div className="flex gap-1.5">
+                    <dt className="text-muted">Responsável:</dt>
+                    <dd className="text-ink">{process.client.contactName}</dd>
+                  </div>
+                )}
+                {process.client.phone && (
+                  <div className="flex gap-1.5">
+                    <dt className="text-muted">Telefone:</dt>
+                    <dd className="text-ink">{process.client.phone}</dd>
+                  </div>
+                )}
+                {process.client.email && (
+                  <div className="flex gap-1.5">
+                    <dt className="text-muted">E-mail:</dt>
+                    <dd className="break-all text-ink">{process.client.email}</dd>
+                  </div>
+                )}
+              </dl>
+              <div className="space-y-1 border-t border-border pt-2.5">
+                <p className="text-xs font-semibold text-muted">Observações do cliente</p>
+                {process.client.notes?.trim() ? (
+                  <p className="max-h-72 overflow-y-auto whitespace-pre-line break-words text-[13px] leading-relaxed text-ink">{process.client.notes}</p>
+                ) : (
+                  <p className="text-xs text-muted-soft">Nenhuma observação no cadastro do cliente.</p>
+                )}
+              </div>
+            </section>
             {user.role !== "FINANCEIRO" && (
               <div className="rounded-2xl border border-border/70 bg-surface p-4 shadow-sm">
                 <ProcessPresence

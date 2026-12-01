@@ -14,6 +14,8 @@ export type TaskPeek = {
   stages: { id: string; label: string; color: string }[];
   clientId: string;
   clientName: string;
+  /** dados do cadastro do cliente, para consultar sem sair da tarefa */
+  clientInfo: { contactName: string | null; phone: string | null; email: string | null; notes: string };
   companyName: string | null;
   tags: string;
   priority: string;
@@ -66,7 +68,7 @@ export async function loadTaskPeek(processId: string): Promise<TaskPeekResult> {
           clientId: true,
           workspace: { select: { name: true, stages: { orderBy: { position: "asc" }, select: { id: true, label: true, color: true } } } },
           stage: { select: { label: true } },
-          client: { select: { name: true } },
+          client: { select: { name: true, contactName: true, phone: true, email: true, notes: true } },
           company: { select: { razaoSocial: true, nomeFantasia: true } },
           serviceType: { select: { name: true } },
         },
@@ -130,6 +132,7 @@ export async function loadTaskPeek(processId: string): Promise<TaskPeekResult> {
         stages: p.workspace.stages.map((s) => ({ id: s.id, label: s.label, color: s.color })),
         clientId: p.clientId,
         clientName: p.client.name,
+        clientInfo: { contactName: p.client.contactName, phone: p.client.phone, email: p.client.email, notes: p.client.notes ?? "" },
         companyName: p.company ? p.company.nomeFantasia || p.company.razaoSocial : null,
         tags,
         priority: PRIORITY_LABELS[p.priority] ?? String(p.priority),

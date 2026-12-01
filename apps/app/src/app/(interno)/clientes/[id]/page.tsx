@@ -132,19 +132,11 @@ export default async function ClienteDetalhePage({ params }: { params: { id: str
           readOnly={!canWrite}
           defaultValues={{
             name: client.name,
-            fantasyName: client.fantasyName ?? "",
-            type: client.type,
+            contactName: client.contactName ?? "",
             doc: client.doc ?? "",
-            email: client.email ?? "",
             phone: client.phone ?? "",
-            whatsapp: client.whatsapp ?? "",
-            address: client.address ?? "",
-            zipCode: client.zipCode ?? "",
-            city: client.city ?? "",
-            state: client.state ?? "",
+            email: client.email ?? "",
             notes: client.notes ?? "",
-            status: client.status as "ativo" | "inativo" | "lead",
-            ownerUserId: client.ownerUserId ?? "",
           }}
         />
       </div>

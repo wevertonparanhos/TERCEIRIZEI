@@ -419,8 +419,40 @@ export function TaskDrawer({
               )}
             </Section>
 
+            <Section
+              title="Sobre o cliente"
+              aside={
+                <Link href={`/clientes/${task.clientId}`} className="text-xs font-semibold text-accent hover:underline">
+                  Abrir ficha
+                </Link>
+              }
+            >
+              <div className="space-y-1 text-xs">
+                {task.clientInfo.contactName && (
+                  <p>
+                    <span className="text-muted">Responsável:</span> <span className="text-ink">{task.clientInfo.contactName}</span>
+                  </p>
+                )}
+                {task.clientInfo.phone && (
+                  <p>
+                    <span className="text-muted">Telefone:</span> <span className="text-ink">{task.clientInfo.phone}</span>
+                  </p>
+                )}
+                {task.clientInfo.email && (
+                  <p className="break-all">
+                    <span className="text-muted">E-mail:</span> <span className="text-ink">{task.clientInfo.email}</span>
+                  </p>
+                )}
+              </div>
+              {task.clientInfo.notes.trim() ? (
+                <p className="whitespace-pre-line break-words rounded-xl bg-surface-alt px-3 py-2.5 text-[13px] leading-relaxed text-ink">{task.clientInfo.notes}</p>
+              ) : (
+                <p className="text-[13px] text-muted-soft">Nenhuma observação no cadastro do cliente.</p>
+              )}
+            </Section>
+
             {task.notes.trim() && (
-              <Section title="Observações">
+              <Section title="Observações da tarefa">
                 <p className="whitespace-pre-line break-words text-[13px] leading-relaxed text-ink">{task.notes}</p>
               </Section>
             )}

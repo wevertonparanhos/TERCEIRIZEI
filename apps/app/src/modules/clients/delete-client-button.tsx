@@ -76,7 +76,7 @@ export function DeleteClientButton({
           <p>Isso não pode ser desfeito. Saem junto os contatos, as empresas, as etiquetas, as anotações e as conversas deste cliente.</p>
           <p>
             Só dá para excluir um cliente que <b className="text-ink">ainda não foi usado</b>: sem tarefas (nem arquivadas), faturas, documentos, propostas,
-            licenças ou acesso ao portal. Se ele já tem histórico, mude o status para <b className="text-ink">Inativo</b>: ele sai das listas e nada se perde.
+            licenças ou acesso ao portal. Cliente com histórico continua no sistema, para não perder tarefas e valores.
           </p>
           {error && <p className="rounded-md bg-red-50 px-3 py-2 text-red-700 dark:bg-red-500/10 dark:text-red-400">{error}</p>}
         </div>
