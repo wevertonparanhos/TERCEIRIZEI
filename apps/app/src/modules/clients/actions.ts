@@ -121,6 +121,67 @@ export async function updateClient(clientId: string, input: ClientInput) {
   revalidatePath("/clientes");
 }
 
+export type DeleteClientResult = { ok: true } | { ok: false; error: string };
+
+/** Excluir cliente de vez (administrador/gestor). Só cliente sem histórico: se tem tarefas (mesmo arquivadas),
+ * faturas, documentos, propostas, licenças, tarefas recorrentes, pedidos do portal ou acesso ao portal, a
+ * exclusão é bloqueada com o motivo — nesses casos o caminho é marcar como Inativo. Contatos, empresas,
+ * etiquetas, anotações e conversas do cliente vão junto. */
+export async function deleteClient(clientId: string): Promise<DeleteClientResult> {
+  try {
+    const user = await requireWriteAccess();
+    const client = await prisma.client.findFirst({ where: { id: clientId, tenantId: user.tenantId }, select: { id: true, name: true } });
+    if (!client) return { ok: false, error: "Cliente não encontrado." };
+
+    const where = { clientId, tenantId: user.tenantId };
+    const [tasks, invoices, documents, docRequests, proposals, licenses, recurring, portalRequests, portalUsers] = await Promise.all([
+      prisma.process.count({ where }),
+      prisma.invoice.count({ where }),
+      prisma.document.count({ where }),
+      prisma.documentRequest.count({ where }),
+      prisma.proposal.count({ where }),
+      prisma.licenseDocument.count({ where }),
+      prisma.recurringTask.count({ where }),
+      prisma.portalRequest.count({ where }),
+      prisma.user.count({ where: { clientId, tenantId: user.tenantId } }),
+    ]);
+
+    const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+    const blockers = [
+      tasks && plural(tasks, "tarefa", "tarefas"),
+      invoices && plural(invoices, "fatura", "faturas"),
+      documents && plural(documents, "documento", "documentos"),
+      docRequests && plural(docRequests, "pedido de documento", "pedidos de documento"),
+      proposals && plural(proposals, "proposta", "propostas"),
+      licenses && plural(licenses, "licença/certidão", "licenças/certidões"),
+      recurring && plural(recurring, "tarefa recorrente", "tarefas recorrentes"),
+      portalRequests && plural(portalRequests, "pedido do portal", "pedidos do portal"),
+      portalUsers && plural(portalUsers, "acesso ao portal", "acessos ao portal"),
+    ].filter(Boolean);
+    if (blockers.length > 0) {
+      return {
+        ok: false,
+        error: `Não dá para excluir: este cliente tem ${blockers.join(", ")}. Para tirá-lo da lista sem perder o histórico, mude o status para Inativo.`,
+      };
+    }
+
+    await prisma.client.delete({ where: { id: clientId } });
+    await logAudit({
+      tenantId: user.tenantId,
+      userId: user.id,
+      action: "client.delete",
+      entityType: "client",
+      entityId: clientId,
+      description: `Cliente "${client.name}" excluído.`,
+    });
+    revalidatePath("/clientes");
+    return { ok: true };
+  } catch (err) {
+    console.error("[clientes] excluir falhou:", err);
+    return { ok: false, error: "Não foi possível excluir o cliente. Se ele já foi usado no sistema, mude o status para Inativo." };
+  }
+}
+
 export async function addClientContact(clientId: string, input: ClientContactInput) {
   const user = await requireWriteAccess();
   const data = clientContactSchema.parse(input);

@@ -24,7 +24,9 @@ import {
   addCompany,
   deleteCompany,
   inviteClientToPortal,
+  deleteClient,
 } from "@/modules/clients/actions";
+import { DeleteClientButton } from "@/modules/clients/delete-client-button";
 import {
   uploadNewDocument,
   uploadNewVersion,
@@ -109,6 +111,11 @@ export default async function ClienteDetalhePage({ params }: { params: { id: str
           >
             Falar no WhatsApp
           </WhatsAppLink>
+          {canWrite && (
+            <div className="ml-auto">
+              <DeleteClientButton clientId={client.id} clientName={client.name} deleteClient={deleteClient} />
+            </div>
+          )}
         </div>
         <p className="text-sm text-muted">
           {client.type === "PF" ? "Pessoa Física" : "Pessoa Jurídica"} · cliente desde{" "}
