@@ -18,6 +18,9 @@ export type DocumentClient = {
   city?: string | null;
   state?: string | null;
   email?: string | null;
+  phone?: string | null;
+  /** Responsável do lado do cliente */
+  contactName?: string | null;
 };
 
 export type Acceptance = { name: string; at: string; ip?: string | null };
@@ -86,9 +89,11 @@ export function ProposalDocument({
   const clientLines = client
     ? [
         client.doc ? `CPF/CNPJ: ${formatDoc(client.doc)}` : "",
+        client.contactName ? `Responsável: ${client.contactName}` : "",
         !hideContact && client.address ? [client.address, client.zipCode].filter(Boolean).join(" — CEP ") : "",
         !hideContact && (client.city || client.state) ? [client.city, client.state].filter(Boolean).join("/") : "",
         !hideContact && client.email ? client.email : "",
+        !hideContact && client.phone ? `Telefone: ${client.phone}` : "",
       ].filter(Boolean)
     : ["Dados do cliente serão preenchidos ao criar a proposta."];
 

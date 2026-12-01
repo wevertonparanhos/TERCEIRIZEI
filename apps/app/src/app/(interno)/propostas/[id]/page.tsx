@@ -21,7 +21,7 @@ export default async function PropostaDetalhePage({ params }: { params: { id: st
   const proposal = await prisma.proposal.findFirst({
     where: { id: params.id, tenantId: user.tenantId },
     include: {
-      client: { select: { id: true, name: true, doc: true, address: true, zipCode: true, city: true, state: true, email: true } },
+      client: { select: { id: true, name: true, doc: true, address: true, zipCode: true, city: true, state: true, email: true, phone: true, contactName: true } },
       createdBy: { select: { name: true } },
       items: { orderBy: { position: "asc" } },
     },
@@ -34,7 +34,7 @@ export default async function PropostaDetalhePage({ params }: { params: { id: st
     const [clients, blocks] = await Promise.all([
       prisma.client.findMany({
         where: { tenantId: user.tenantId, status: "ativo" },
-        select: { id: true, name: true, doc: true, address: true, zipCode: true, city: true, state: true, email: true },
+        select: { id: true, name: true, doc: true, address: true, zipCode: true, city: true, state: true, email: true, phone: true, contactName: true },
         orderBy: { name: "asc" },
       }),
       prisma.proposalBlock.findMany({ where: { tenantId: user.tenantId }, orderBy: { name: "asc" }, select: { id: true, name: true, body: true } }),

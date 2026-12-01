@@ -17,25 +17,30 @@ export function ProposalsToolbar({
   clients,
   templates,
   autoOpen = false,
+  initialClientId,
 }: {
   clients: { id: string; name: string }[];
   templates: TemplateSummary[];
   /** abre já no formulário de nova proposta (vindo do botão Criar) */
   autoOpen?: boolean;
+  /** cliente já escolhido (vindo do botão "Nova proposta" da ficha do cliente) */
+  initialClientId?: string;
 }) {
+  const presetClient = clients.find((c) => c.id === initialClientId) ?? null;
   const router = useRouter();
   const [dialog, setDialog] = useState<null | "nova" | "modelos" | "novo-modelo">(autoOpen ? "nova" : null);
-  const [title, setTitle] = useState("");
-  const [clientId, setClientId] = useState("");
+  const [title, setTitle] = useState(presetClient ? `Proposta ${presetClient.name}` : "");
+  const [clientId, setClientId] = useState(presetClient?.id ?? "");
   const [templateId, setTemplateId] = useState("");
   const [templateName, setTemplateName] = useState("");
   useCreateIntent(
     "proposta",
     useCallback(() => {
       setTemplateId("");
-      setTitle("");
+      setTitle(presetClient ? `Proposta ${presetClient.name}` : "");
+      setClientId(presetClient?.id ?? "");
       setDialog("nova");
-    }, []),
+    }, [presetClient]),
     autoOpen
   );
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);

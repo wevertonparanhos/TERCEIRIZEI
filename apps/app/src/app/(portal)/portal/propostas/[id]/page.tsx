@@ -16,7 +16,7 @@ export default async function PortalPropostaDetalhePage({ params }: { params: { 
 
   const proposal = await prisma.proposal.findFirst({
     where: { id: params.id, clientId: user.clientId, status: { notIn: ["RASCUNHO", "CANCELADA"] } },
-    include: { items: { orderBy: { position: "asc" } }, client: { select: { id: true, name: true, doc: true, address: true, zipCode: true, city: true, state: true, email: true } } },
+    include: { items: { orderBy: { position: "asc" } }, client: { select: { id: true, name: true, doc: true, address: true, zipCode: true, city: true, state: true, email: true, phone: true, contactName: true } } },
   });
   if (!proposal) notFound();
 

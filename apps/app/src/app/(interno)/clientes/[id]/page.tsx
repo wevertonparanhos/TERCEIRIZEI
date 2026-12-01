@@ -112,7 +112,10 @@ export default async function ClienteDetalhePage({ params }: { params: { id: str
             Falar no WhatsApp
           </WhatsAppLink>
           {canWrite && (
-            <div className="ml-auto">
+            <div className="ml-auto flex items-center gap-2">
+              <Link href={`/propostas?nova=1&cliente=${client.id}`} className={buttonVariants({ size: "sm" })}>
+                Nova proposta
+              </Link>
               <DeleteClientButton clientId={client.id} clientName={client.name} deleteClient={deleteClient} />
             </div>
           )}
