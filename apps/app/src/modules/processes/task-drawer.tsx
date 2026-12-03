@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, BellPlus, Check, ExternalLink, Loader2, MessageSquare, Send, X } from "lucide-react";
 import { loadTaskPeek, type TaskPeek } from "@/modules/processes/peek";
-import { addChecklistItem, addProcessComment, markInstallmentPaid, toggleChecklistItem, updateProcessStage } from "@/modules/processes/actions";
+import { addChecklistItem, addProcessComment, clearPresence, markInstallmentPaid, markPresence, toggleChecklistItem, updateProcessStage } from "@/modules/processes/actions";
+import { useAutoPresence } from "@/modules/processes/process-presence";
 import { completeReminder, createReminder, snoozeReminder } from "@/modules/reminders/actions";
 import { SNOOZE_LABELS, SNOOZE_OPTIONS } from "@/modules/reminders/logic";
 
@@ -75,6 +76,15 @@ export function TaskDrawer({
       setLoadError(result.error);
     }
   }, [taskId]);
+
+  // "Estou aqui" automático: liga ao abrir a tarefa no painel (se a pessoa pode mexer nela) e desliga ao fechar ou trocar de cartão.
+  useAutoPresence({
+    processId: taskId,
+    enabled: !!task && task.id === taskId && task.canWrite,
+    markPresence,
+    clearPresence,
+    onChange: () => void load(),
+  });
 
   // Trocar de cartão: limpa o painel e carrega a outra tarefa.
   useEffect(() => {

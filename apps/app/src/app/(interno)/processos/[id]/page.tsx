@@ -331,6 +331,19 @@ export default async function ProcessoDetalhePage({
           <PortalToggleButton />
         </div>
 
+        {/* "Estou aqui" no início da tarefa: liga sozinho ao abrir (para quem pode mexer nela) e desliga ao sair. */}
+        {user.role !== "FINANCEIRO" && (
+          <ProcessPresence
+            variant="bar"
+            autoStart={canWrite}
+            processId={process.id}
+            currentUserId={user.id}
+            activeUsers={activePresenceUsers}
+            markPresence={markPresence}
+            clearPresence={clearPresence}
+          />
+        )}
+
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
           <div className="min-w-0">
             <ProcessSections
@@ -586,17 +599,6 @@ export default async function ProcessoDetalhePage({
           </div>
 
           <aside className="space-y-4">
-            {user.role !== "FINANCEIRO" && (
-              <div className="rounded-2xl border border-border/70 bg-surface p-4 shadow-sm">
-                <ProcessPresence
-                  processId={process.id}
-                  currentUserId={user.id}
-                  activeUsers={activePresenceUsers}
-                  markPresence={markPresence}
-                  clearPresence={clearPresence}
-                />
-              </div>
-            )}
             {user.role !== "FINANCEIRO" && (
               <RemindersCard
                 processId={process.id}
