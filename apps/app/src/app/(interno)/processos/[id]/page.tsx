@@ -586,6 +586,36 @@ export default async function ProcessoDetalhePage({
           </div>
 
           <aside className="space-y-4">
+            {user.role !== "FINANCEIRO" && (
+              <div className="rounded-2xl border border-border/70 bg-surface p-4 shadow-sm">
+                <ProcessPresence
+                  processId={process.id}
+                  currentUserId={user.id}
+                  activeUsers={activePresenceUsers}
+                  markPresence={markPresence}
+                  clearPresence={clearPresence}
+                />
+              </div>
+            )}
+            {user.role !== "FINANCEIRO" && (
+              <RemindersCard
+                processId={process.id}
+                canWrite={canWrite}
+                todayIso={brtDay(new Date()).toISOString().slice(0, 10)}
+                reminders={process.reminders.map((r) => ({
+                  id: r.id,
+                  remindOn: r.remindOn.toISOString().slice(0, 10),
+                  note: r.note,
+                  createdByName: r.createdBy.name,
+                  timing: reminderTiming(r.remindOn, brtDay(new Date())),
+                }))}
+                create={createReminder}
+                complete={completeReminder}
+                snooze={snoozeReminder}
+                remove={deleteReminder}
+              />
+            )}
+            <ScheduleCard createdAt={process.createdAt.toISOString()} setStartDate={["ADMIN", "GESTOR"].includes(user.role) ? setProcessStartDate.bind(null, process.id) : undefined} />
             {/* Dados do cliente à mão dentro da tarefa (sem precisar abrir a ficha do cliente). */}
             <section className="space-y-2.5 rounded-2xl border border-border/70 bg-surface p-4 shadow-sm">
               <div className="flex items-center justify-between gap-2">
@@ -624,36 +654,6 @@ export default async function ProcessoDetalhePage({
                 )}
               </div>
             </section>
-            {user.role !== "FINANCEIRO" && (
-              <div className="rounded-2xl border border-border/70 bg-surface p-4 shadow-sm">
-                <ProcessPresence
-                  processId={process.id}
-                  currentUserId={user.id}
-                  activeUsers={activePresenceUsers}
-                  markPresence={markPresence}
-                  clearPresence={clearPresence}
-                />
-              </div>
-            )}
-            {user.role !== "FINANCEIRO" && (
-              <RemindersCard
-                processId={process.id}
-                canWrite={canWrite}
-                todayIso={brtDay(new Date()).toISOString().slice(0, 10)}
-                reminders={process.reminders.map((r) => ({
-                  id: r.id,
-                  remindOn: r.remindOn.toISOString().slice(0, 10),
-                  note: r.note,
-                  createdByName: r.createdBy.name,
-                  timing: reminderTiming(r.remindOn, brtDay(new Date())),
-                }))}
-                create={createReminder}
-                complete={completeReminder}
-                snooze={snoozeReminder}
-                remove={deleteReminder}
-              />
-            )}
-            <ScheduleCard createdAt={process.createdAt.toISOString()} setStartDate={["ADMIN", "GESTOR"].includes(user.role) ? setProcessStartDate.bind(null, process.id) : undefined} />
           </aside>
         </div>
       </div>
