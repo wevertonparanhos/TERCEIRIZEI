@@ -8,6 +8,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import {
   documentUploadSchema,
   documentRequestSchema,
+  DOCUMENT_CATEGORIES,
   MAX_UPLOAD_SIZE_BYTES,
   ALLOWED_MIME_TYPES,
   type DocumentRequestInput,
@@ -63,13 +64,17 @@ async function performUpload(params: {
 }) {
   const { tenantId, clientId, processId, requestId, uploaderId, formData } = params;
 
-  const data = documentUploadSchema.parse({
-    name: formData.get("name"),
-    category: formData.get("category"),
-  });
   const file = formData.get("file") as File | null;
   if (!file) throw new Error("Selecione um arquivo.");
   validateFile(file);
+
+  // Nome e categoria são opcionais: sem nome usa o do próprio arquivo; sem categoria fica em "Outros".
+  const typedName = String(formData.get("name") ?? "").trim();
+  const typedCategory = String(formData.get("category") ?? "").trim();
+  const data = documentUploadSchema.parse({
+    name: typedName.length >= 2 ? typedName : file.name.replace(/\.[^./\\]+$/, "").trim() || file.name,
+    category: (DOCUMENT_CATEGORIES as readonly string[]).includes(typedCategory) ? typedCategory : "OUTROS",
+  });
 
   const document = await prisma.document.create({
     data: { tenantId, clientId, processId, category: data.category, name: data.name, uploadedById: uploaderId },

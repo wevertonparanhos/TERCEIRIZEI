@@ -237,8 +237,8 @@ export function Deliverables({
               </Select>
             </div>
             <div className="space-y-1">
-              <Label htmlFor="deliverableTitle">Título</Label>
-              <Input id="deliverableTitle" name="title" required />
+              <Label htmlFor="deliverableTitle">Título (opcional)</Label>
+              <Input id="deliverableTitle" name="title" />
             </div>
           </div>
 

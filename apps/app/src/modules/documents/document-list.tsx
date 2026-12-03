@@ -293,11 +293,11 @@ export function DocumentList({
         <form action={handleUpload} className="mt-4 space-y-3 border-t border-border pt-4">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <Label htmlFor="docName">Nome do documento</Label>
-              <Input id="docName" name="name" required />
+              <Label htmlFor="docName">Nome do documento (opcional)</Label>
+              <Input id="docName" name="name" placeholder="Se vazio, usa o nome do arquivo" />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="docCategory">Categoria</Label>
+              <Label htmlFor="docCategory">Categoria (opcional)</Label>
               <Select id="docCategory" name="category" defaultValue="OUTROS">
                 {DOCUMENT_CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>

@@ -1496,20 +1496,24 @@ export async function addDeliverable(processId: string, input: DeliverableInput)
   const process = await prisma.process.findFirst({ where: { id: processId, tenantId: user.tenantId } });
   if (!process) throw new Error("Tarefa não encontrada.");
 
-  if (!input.title.trim()) throw new Error("Informe um título para o entregável.");
   if (input.type === "LINK" && !input.url?.trim()) throw new Error("Informe o link do entregável.");
   if (input.type === "TEXTO" && !input.content?.trim()) throw new Error("Informe o conteúdo do entregável.");
+  let title = input.title.trim();
   if (input.type === "ARQUIVO") {
     if (!input.documentId) throw new Error("Selecione um arquivo já enviado nesta tarefa.");
     const doc = await prisma.document.findFirst({ where: { id: input.documentId, processId } });
     if (!doc) throw new Error("Arquivo não encontrado nesta tarefa.");
+    if (!title) title = doc.name;
   }
+  // Título é opcional: sem ele usa o link ou o começo do texto.
+  if (!title && input.type === "LINK") title = input.url!.trim();
+  if (!title && input.type === "TEXTO") title = input.content!.trim().slice(0, 60);
 
   await prisma.processDeliverable.create({
     data: {
       processId,
       type: input.type,
-      title: input.title.trim(),
+      title,
       content: input.content?.trim() || null,
       url: input.url?.trim() || null,
       documentId: input.documentId || null,
