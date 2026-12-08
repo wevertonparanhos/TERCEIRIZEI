@@ -38,7 +38,8 @@ async function requireManageAccess(): Promise<CurrentUser> {
   return user;
 }
 
-async function loadProcessForWrite(processId: string, user: CurrentUser) {
+/** `allowFinance`: o perfil Financeiro pode dar baixa em pagamento (receber), mesmo sem poder editar a tarefa. */
+async function loadProcessForWrite(processId: string, user: CurrentUser, opts: { allowFinance?: boolean } = {}) {
   const process = await prisma.process.findFirst({
     where: { id: processId, tenantId: user.tenantId },
     include: { assignees: { select: { userId: true } } },
@@ -47,7 +48,7 @@ async function loadProcessForWrite(processId: string, user: CurrentUser) {
   if (user.role === "OPERACIONAL" && !process.assignees.some((a) => a.userId === user.id)) {
     throw new Error("Você só pode alterar tarefas atribuídas a você.");
   }
-  if (user.role === "FINANCEIRO") throw new Error("Financeiro tem acesso somente leitura a tarefas.");
+  if (user.role === "FINANCEIRO" && !opts.allowFinance) throw new Error("Financeiro tem acesso somente leitura a tarefas.");
   return process;
 }
 
@@ -812,7 +813,7 @@ export async function setProcessArchived(processId: string, archived: boolean) {
 
 export async function markInstallmentPaid(processId: string, installmentId: string, paid: boolean) {
   const user = await requireStaff();
-  const process = await loadProcessForWrite(processId, user);
+  const process = await loadProcessForWrite(processId, user, { allowFinance: true });
 
   await prisma.processInstallment.update({
     where: { id: installmentId, processId },

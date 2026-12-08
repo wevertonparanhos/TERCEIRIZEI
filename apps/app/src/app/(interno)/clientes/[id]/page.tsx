@@ -201,7 +201,7 @@ export default async function ClienteDetalhePage({ params }: { params: { id: str
                         {currencyFormatter.format(Number(p.value))}
                       </span>
                       <Badge variant={PAYMENT_STATUS_BADGE_VARIANT[status]}>{PAYMENT_STATUS_LABELS[status]}</Badge>
-                      {canWrite && !p.paidAt && (
+                      {(canWrite || user.role === "FINANCEIRO") && !p.paidAt && (
                         <ReceiveButton processId={p.processId} installmentId={p.id} markPaid={markInstallmentPaid} label="Marcar como paga" />
                       )}
                     </div>
