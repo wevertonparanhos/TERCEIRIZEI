@@ -162,7 +162,7 @@ export default async function ClientePortalConfigPage({ params }: { params: { id
       <section className={card}>
         <h2 className="text-base font-semibold text-ink">O que o cliente vê</h2>
         <p className="mb-4 text-xs text-muted">
-          Cada tarefa visível aparece no portal com título, status e comentários liberados. Tarefas ocultas ficam só para a equipe. As importadas do FreelaPRO começam ocultas.
+          Cada tarefa visível aparece no portal com título, status e comentários liberados. Tarefas novas já nascem visíveis; oculte apenas as que devem ficar só para a equipe.
         </p>
         <PortalVisibilityList clientId={client.id} items={items} />
       </section>

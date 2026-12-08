@@ -140,7 +140,7 @@ export async function ensureAutoRenewalTasks(tenantId: string): Promise<void> {
         description: `Renovar: ${license.name} (${license.client.name}) — vence em ${license.expiresAt.toLocaleDateString("pt-BR", { timeZone: "UTC" })}.`,
         priority: "ALTA",
         dueAt: license.expiresAt,
-        visibleInPortal: false,
+        visibleInPortal: true,
       },
     });
 

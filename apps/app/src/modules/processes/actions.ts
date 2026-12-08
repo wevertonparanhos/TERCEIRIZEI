@@ -122,8 +122,8 @@ export async function createProcess(input: CreateProcessInput) {
       dueAt: data.dueAt ? new Date(data.dueAt) : null,
       plannedStartAt: data.plannedStartAt ? new Date(data.plannedStartAt) : null,
       plannedDeliveryAt: data.plannedDeliveryAt ? new Date(data.plannedDeliveryAt) : null,
-      // Tarefas criadas pela equipe nascem só para a equipe; o botão "Visível no portal" libera ao cliente.
-      visibleInPortal: false,
+      // Tarefas nascem visíveis no portal do cliente; o botão "Visível no portal" na tarefa oculta quando necessário.
+      visibleInPortal: true,
     },
   });
 
