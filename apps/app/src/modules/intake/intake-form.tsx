@@ -192,7 +192,44 @@ function SociosBlock({ socios, setSocios, title }: { socios: SocioState[]; setSo
   );
 }
 
-export function IntakeForm({ token }: { token: string }) {
+type SocioBaixaState = { nome: string; endereco: string; file: File | null };
+const emptySocioBaixa = (): SocioBaixaState => ({ nome: "", endereco: "", file: null });
+
+function SociosBaixaBlock({ socios, setSocios }: { socios: SocioBaixaState[]; setSocios: (s: SocioBaixaState[]) => void }) {
+  return (
+    <div className="space-y-4">
+      {socios.map((s, i) => {
+        const set = (patch: Partial<SocioBaixaState>) => setSocios(socios.map((x, k) => (k === i ? { ...x, ...patch } : x)));
+        return (
+          <div key={i} className="space-y-4 rounded-xl border border-border bg-surface-alt/40 p-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-ink">Sócio {i + 1}</h3>
+              {socios.length > 1 && (
+                <button type="button" onClick={() => setSocios(socios.filter((_, k) => k !== i))} className="text-xs font-medium text-red-600 hover:underline">
+                  Remover
+                </button>
+              )}
+            </div>
+            <Field label="Nome completo">
+              <Input value={s.nome} onChange={(e) => set({ nome: e.target.value })} autoComplete="off" />
+            </Field>
+            <FilePicker label="Documento do sócio — RG ou CNH (anexar)" file={s.file} onChange={(file) => set({ file })} />
+            <Field label="Endereço completo do sócio">
+              <Input value={s.endereco} onChange={(e) => set({ endereco: e.target.value })} placeholder="Rua, número, complemento, bairro, cidade/UF, CEP" />
+            </Field>
+          </div>
+        );
+      })}
+      {socios.length < MAX_SOCIOS && (
+        <Button type="button" variant="outline" onClick={() => setSocios([...socios, emptySocioBaixa()])}>
+          + Adicionar mais um sócio
+        </Button>
+      )}
+    </div>
+  );
+}
+
+export function IntakeForm({ token, clientName }: { token: string; clientName: string }) {
   const topRef = useRef<HTMLDivElement>(null);
   const [kind, setKind] = useState<IntakeKind | null>(null);
 
@@ -211,7 +248,8 @@ export function IntakeForm({ token }: { token: string }) {
   const [dadosSocios, setDadosSocios] = useState("");
   const [novoEmail, setNovoEmail] = useState("");
   const [novoTelefone, setNovoTelefone] = useState("");
-  const [motivo, setMotivo] = useState("");
+  const [mei, setMei] = useState("");
+  const [baixaSocios, setBaixaSocios] = useState<SocioBaixaState[]>([emptySocioBaixa()]);
   const [observacoes, setObservacoes] = useState("");
   const [trap, setTrap] = useState(""); // campo-isca para robôs
 
@@ -232,7 +270,7 @@ export function IntakeForm({ token }: { token: string }) {
 
   function buildPayload(): unknown {
     if (kind === "ABERTURA") return { kind, empresa, socios: sociosPayload(abSocios), observacoes };
-    if (kind === "BAIXA") return { kind, cnpj, motivo, observacoes };
+    if (kind === "BAIXA") return { kind, mei, cnpj, socios: mei === "Não" ? baixaSocios.map(({ file: _file, ...rest }) => rest) : undefined, observacoes };
     if (kind === "ALTERACAO") {
       const has = (t: AlteracaoTipo) => tipos.includes(t);
       return {
@@ -266,6 +304,14 @@ export function IntakeForm({ token }: { token: string }) {
       if (!contrato) missing = "Anexe o contrato social da empresa.";
       else jobs.push({ key: "contrato", slot: "contrato", label: "Contrato social", file: contrato });
       if (tipos.includes("QUADRO_SOCIETARIO")) addSocios(altSocios, "alt");
+    }
+    if (kind === "BAIXA" && mei === "Não") {
+      if (!contrato) missing = "Anexe o contrato social da empresa.";
+      else jobs.push({ key: "contrato", slot: "contrato", label: "Contrato social", file: contrato });
+      baixaSocios.forEach((s, i) => {
+        if (!s.file) missing = missing ?? `Anexe o documento do sócio ${i + 1}${s.nome ? ` (${s.nome})` : ""}.`;
+        else jobs.push({ key: `baixa-${i}`, slot: "socio", label: `Documento — ${s.nome || `sócio ${i + 1}`}`, file: s.file });
+      });
     }
     return { jobs, missing };
   }
@@ -329,7 +375,7 @@ export function IntakeForm({ token }: { token: string }) {
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-2xl text-emerald-700">✓</div>
         <h2 className="mt-4 text-xl font-bold text-ink">Formulário enviado!</h2>
         <p className="mt-2 text-sm text-muted">
-          Recebemos os dados e a equipe da Terceirizei já foi avisada. Se precisarmos de algo mais, entraremos em contato.
+          Recebemos os seus dados e eles já foram encaminhados para {clientName}. Se precisarmos de algo mais, entraremos em contato.
         </p>
         {done.protocol > 0 && <p className="mt-4 text-sm text-ink">Número do pedido: <b>#{done.protocol}</b></p>}
       </div>
@@ -441,12 +487,25 @@ export function IntakeForm({ token }: { token: string }) {
           <Field label="CNPJ da empresa">
             <Input value={cnpj} onChange={(e) => setCnpj(e.target.value)} inputMode="numeric" placeholder="00.000.000/0000-00" />
           </Field>
-          {kind === "ALTERACAO" && <FilePicker label="Contrato social (anexar)" file={contrato} onChange={setContrato} />}
           {kind === "BAIXA" && (
-            <Field label="Motivo da baixa" required={false}>
-              <Textarea rows={3} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+            <Field label="A empresa é MEI?">
+              <Select value={mei} onChange={(e) => setMei(e.target.value)}>
+                <option value="">Escolha…</option>
+                {SIM_NAO.map((o) => (
+                  <option key={o} value={o}>
+                    {o}
+                  </option>
+                ))}
+              </Select>
             </Field>
           )}
+          {(kind === "ALTERACAO" || (kind === "BAIXA" && mei === "Não")) && <FilePicker label="Contrato social (anexar)" file={contrato} onChange={setContrato} />}
+        </Card>
+      )}
+
+      {kind === "BAIXA" && mei === "Não" && (
+        <Card title="Dados dos sócios">
+          <SociosBaixaBlock socios={baixaSocios} setSocios={setBaixaSocios} />
         </Card>
       )}
 

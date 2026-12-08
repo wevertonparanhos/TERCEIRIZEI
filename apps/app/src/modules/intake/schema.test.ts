@@ -95,9 +95,20 @@ describe("formulário de alteração", () => {
 });
 
 describe("baixa e tipo", () => {
-  it("baixa exige só o CNPJ", () => {
-    expect(parseIntake({ kind: "BAIXA", cnpj: "11222333000181" }).success).toBe(true);
-    expect(parseIntake({ kind: "BAIXA", cnpj: "" }).success).toBe(false);
+  it("baixa de MEI exige só MEI e CNPJ", () => {
+    expect(parseIntake({ kind: "BAIXA", mei: "Sim", cnpj: "11222333000181" }).success).toBe(true);
+    expect(parseIntake({ kind: "BAIXA", mei: "Sim", cnpj: "" }).success).toBe(false);
+    expect(parseIntake({ kind: "BAIXA", cnpj: "11222333000181" }).success).toBe(false);
+  });
+  it("baixa de empresa que não é MEI exige os sócios com endereço", () => {
+    expect(parseIntake({ kind: "BAIXA", mei: "Não", cnpj: "11222333000181" }).success).toBe(false);
+    const r = parseIntake({ kind: "BAIXA", mei: "Não", cnpj: "11222333000181", socios: [{ nome: "Maria", endereco: "Rua A, 10, BH/MG" }] });
+    expect(r.success).toBe(true);
+    if (r.success) {
+      expect(expectedFileSlots(r.data)).toEqual(["Contrato social", "Documento — sócio 1"]);
+      expect(summarizeIntake(r.data).sections.map((s) => s.heading)).toEqual(["Empresa", "Sócio 1"]);
+    }
+    expect(parseIntake({ kind: "BAIXA", mei: "Não", cnpj: "11222333000181", socios: [{ nome: "Maria", endereco: "" }] }).success).toBe(false);
   });
   it("sem tipo escolhido pede para escolher", () => {
     const r = parseIntake({});
