@@ -5,9 +5,19 @@ import { z } from "zod";
  * Mesmo esquema no navegador (para mostrar os erros na hora) e no servidor (que é quem manda de verdade).
  */
 
-export const INTAKE_KINDS = ["ABERTURA", "ALTERACAO", "BAIXA"] as const;
+export const INTAKE_KINDS = ["ABERTURA", "ALTERACAO", "BAIXA", "RENOVACAO_ALVARA", "SOLICITACAO"] as const;
 export type IntakeKind = (typeof INTAKE_KINDS)[number];
-export const INTAKE_KIND_LABELS: Record<IntakeKind, string> = { ABERTURA: "Abertura de empresa", ALTERACAO: "Alteração", BAIXA: "Baixa de empresa" };
+export const INTAKE_KIND_LABELS: Record<IntakeKind, string> = {
+  ABERTURA: "Abertura de empresa",
+  ALTERACAO: "Alteração",
+  BAIXA: "Baixa de empresa",
+  RENOVACAO_ALVARA: "Renovação de alvarás",
+  SOLICITACAO: "Solicitações diversas",
+};
+
+export const ALVARA_TIPOS = ["FUNCIONAMENTO", "SANITARIO"] as const;
+export type AlvaraTipo = (typeof ALVARA_TIPOS)[number];
+export const ALVARA_TIPO_LABELS: Record<AlvaraTipo, string> = { FUNCIONAMENTO: "Alvará de funcionamento", SANITARIO: "Alvará sanitário" };
 
 export const ESTADOS_CIVIS = ["Solteiro(a)", "Casado(a)", "União estável", "Divorciado(a)", "Viúvo(a)", "Separado(a)"] as const;
 export const PORTES = ["MEI — Microempreendedor Individual", "ME — Microempresa", "EPP — Empresa de Pequeno Porte", "Demais portes"] as const;
@@ -27,7 +37,9 @@ export const ALTERACAO_TIPO_LABELS: Record<AlteracaoTipo, string> = {
 export const MAX_SOCIOS = 10;
 /** Cada arquivo viaja numa chamada própria; o limite da hospedagem para o corpo de uma chamada é ~4,5 MB. */
 export const MAX_INTAKE_FILE_BYTES = 4 * 1024 * 1024;
-export const MAX_INTAKE_FILES = 15;
+export const MAX_INTAKE_FILES = 20;
+/** Arquivos que podem vir num mesmo campo de "vários documentos" (documentos dos sócios, documentos da empresa). */
+export const MAX_MULTI_FILES = 8;
 
 // ---------- CNPJ ----------
 
@@ -166,13 +178,33 @@ const baixaSchema = z
     observacoes: optionalText(),
   });
 
-export type IntakeInput = z.infer<typeof aberturaSchema> | z.infer<typeof alteracaoSchema> | z.infer<typeof baixaSchema>;
+const renovacaoSchema = z.object({
+  kind: z.literal("RENOVACAO_ALVARA"),
+  cnpj,
+  alvaras: z.array(z.enum(ALVARA_TIPOS)).min(1, "Marque pelo menos um alvará para renovar."),
+  observacoes: optionalText(),
+});
+
+const solicitacaoSchema = z.object({
+  kind: z.literal("SOLICITACAO"),
+  empresa: text("CNPJ ou nome da empresa", 200),
+  descricao: longText("Descrição da solicitação"),
+  observacoes: optionalText(),
+});
+
+export type IntakeInput =
+  | z.infer<typeof aberturaSchema>
+  | z.infer<typeof alteracaoSchema>
+  | z.infer<typeof baixaSchema>
+  | z.infer<typeof renovacaoSchema>
+  | z.infer<typeof solicitacaoSchema>;
 
 /** Confere os dados conforme o tipo escolhido; a mensagem devolvida é a primeira que a pessoa precisa corrigir. */
 export function parseIntake(raw: unknown): { success: true; data: IntakeInput } | { success: false; error: string } {
   const kind = raw && typeof raw === "object" ? (raw as { kind?: unknown }).kind : undefined;
-  const schema = kind === "ABERTURA" ? aberturaSchema : kind === "ALTERACAO" ? alteracaoSchema : kind === "BAIXA" ? baixaSchema : null;
-  if (!schema) return { success: false, error: "Escolha o tipo de serviço: abertura, alteração ou baixa." };
+  const schemas = { ABERTURA: aberturaSchema, ALTERACAO: alteracaoSchema, BAIXA: baixaSchema, RENOVACAO_ALVARA: renovacaoSchema, SOLICITACAO: solicitacaoSchema } as const;
+  const schema = typeof kind === "string" && kind in schemas ? schemas[kind as IntakeKind] : null;
+  if (!schema) return { success: false, error: "Escolha o tipo de serviço que você precisa." };
   const result = schema.safeParse(raw);
   if (!result.success) return { success: false, error: result.error.issues[0]?.message ?? "Confira os campos do formulário." };
   return { success: true, data: result.data as IntakeInput };
@@ -186,6 +218,8 @@ export function expectedFileSlots(data: IntakeInput): string[] {
     if (data.tipos.includes("QUADRO_SOCIETARIO")) (data.socios ?? []).forEach((_, i) => slots.push(`RG ou CNH — sócio ${i + 1}`));
     return slots;
   }
+  if (data.kind === "RENOVACAO_ALVARA") return [...data.alvaras.map((a) => `Último ${ALVARA_TIPO_LABELS[a].toLowerCase()}`), "Contrato social", "Documento dos sócios", "CNPJ"];
+  if (data.kind === "SOLICITACAO") return [];
   return ["Contrato social", ...data.socios.map((_, i) => `Documento — sócio ${i + 1}`)];
 }
 
@@ -259,6 +293,29 @@ export function summarizeIntake(data: IntakeInput): IntakeSummary {
     if (data.tipos.includes("EMAIL_TELEFONE")) sections.push({ heading: "E-mail e telefone", rows: present([["Novo e-mail", data.novoEmail], ["Novo telefone", data.novoTelefone]]) });
     if (data.observacoes) sections.push({ heading: "Observações", rows: [["", data.observacoes]] });
     return { title: `ALTERAÇÃO - CNPJ ${formatCnpj(data.cnpj)}`, subtitle: INTAKE_KIND_LABELS.ALTERACAO, sections };
+  }
+
+  if (data.kind === "RENOVACAO_ALVARA") {
+    return {
+      title: `RENOVAÇÃO DE ALVARÁ - CNPJ ${formatCnpj(data.cnpj)}`,
+      subtitle: INTAKE_KIND_LABELS.RENOVACAO_ALVARA,
+      sections: [
+        { heading: "Empresa", rows: present([["CNPJ", formatCnpj(data.cnpj)], ["Alvarás a renovar", data.alvaras.map((a) => ALVARA_TIPO_LABELS[a]).join("; ")]]) },
+        ...(data.observacoes ? [{ heading: "Observações", rows: [["", data.observacoes]] as [string, string][] }] : []),
+      ],
+    };
+  }
+
+  if (data.kind === "SOLICITACAO") {
+    return {
+      title: `SOLICITAÇÃO - ${data.empresa.toUpperCase()}`,
+      subtitle: INTAKE_KIND_LABELS.SOLICITACAO,
+      sections: [
+        { heading: "Empresa", rows: present([["CNPJ ou nome da empresa", data.empresa]]) },
+        { heading: "Solicitação", rows: [["", data.descricao]] },
+        ...(data.observacoes ? [{ heading: "Observações", rows: [["", data.observacoes]] as [string, string][] }] : []),
+      ],
+    };
   }
 
   return {

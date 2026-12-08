@@ -8,6 +8,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { submitIntakeForm, uploadIntakeFile, finalizeIntake } from "@/modules/intake/actions";
 import {
+  ALVARA_TIPOS,
+  ALVARA_TIPO_LABELS,
+  MAX_MULTI_FILES,
   ALTERACAO_TIPOS,
   ALTERACAO_TIPO_LABELS,
   ESTADOS_CIVIS,
@@ -19,6 +22,7 @@ import {
   SIM_NAO,
   parseIntake,
   type AlteracaoTipo,
+  type AlvaraTipo,
   type IntakeKind,
 } from "@/modules/intake/schema";
 
@@ -26,6 +30,8 @@ const KIND_HINTS: Record<IntakeKind, string> = {
   ABERTURA: "Para abrir uma empresa nova.",
   ALTERACAO: "Endereço, sócios, quotas, atividades, e-mail e telefone.",
   BAIXA: "Para encerrar uma empresa.",
+  RENOVACAO_ALVARA: "Alvará de funcionamento e alvará sanitário.",
+  SOLICITACAO: "Qualquer outro pedido: descreva e anexe os documentos.",
 };
 
 const ACCEPT = "application/pdf,image/png,image/jpeg,image/webp,.doc,.docx,.xls,.xlsx";
@@ -56,7 +62,7 @@ const emptyEmpresa = {
   telefoneComercial: "",
 };
 
-type FileJob = { key: string; slot: "socio" | "contrato"; label: string; file: File };
+type FileJob = { key: string; slot: "socio" | "contrato" | "alvara" | "cnpj" | "outros"; label: string; file: File };
 
 function checkFile(file: File): string | null {
   if (file.size > MAX_INTAKE_FILE_BYTES) return `"${file.name}" passa de 4 MB. Envie uma versão menor (uma foto menos pesada ou um PDF compactado).`;
@@ -106,6 +112,43 @@ function FilePicker({ label, file, onChange }: { label: string; file: File | nul
       {file && !problem && <span className="block text-xs text-muted-soft">Selecionado: {file.name}</span>}
       {problem && <span className="block text-xs text-red-600">{problem}</span>}
       <span className="block text-xs text-muted-soft">PDF, foto, Word ou Excel — até 4 MB por arquivo.</span>
+    </div>
+  );
+}
+
+/** Vários arquivos no mesmo campo (documentos dos sócios, documentos da empresa). */
+function MultiFilePicker({ label, hint, files, onChange }: { label: string; hint?: string; files: File[]; onChange: (f: File[]) => void }) {
+  const [problem, setProblem] = useState<string | null>(null);
+  return (
+    <div className="space-y-1">
+      <span className="text-sm font-medium text-ink">{label}</span>
+      <input
+        type="file"
+        multiple
+        accept={ACCEPT}
+        className="block w-full text-sm text-muted file:mr-3 file:rounded-md file:border-0 file:bg-accent-soft file:px-3 file:py-2 file:text-sm file:font-medium file:text-accent"
+        onChange={(e) => {
+          const picked = Array.from(e.target.files ?? []);
+          const err = picked.map(checkFile).find(Boolean) ?? (files.length + picked.length > MAX_MULTI_FILES ? `No máximo ${MAX_MULTI_FILES} arquivos neste campo.` : null);
+          setProblem(err);
+          if (!err) onChange([...files, ...picked]);
+          e.target.value = "";
+        }}
+      />
+      {files.length > 0 && (
+        <ul className="space-y-1 pt-1">
+          {files.map((f, i) => (
+            <li key={`${f.name}-${i}`} className="flex items-center justify-between gap-3 rounded-md bg-surface-alt/60 px-3 py-1.5 text-xs text-ink">
+              <span className="truncate">{f.name}</span>
+              <button type="button" onClick={() => onChange(files.filter((_, k) => k !== i))} className="shrink-0 font-medium text-red-600 hover:underline">
+                Remover
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {problem && <span className="block text-xs text-red-600">{problem}</span>}
+      <span className="block text-xs text-muted-soft">{hint ?? "PDF, foto, Word ou Excel — até 4 MB por arquivo. Você pode escolher vários de uma vez."}</span>
     </div>
   );
 }
@@ -249,6 +292,15 @@ export function IntakeForm({ token, clientName }: { token: string; clientName: s
   const [novoEmail, setNovoEmail] = useState("");
   const [novoTelefone, setNovoTelefone] = useState("");
   const [mei, setMei] = useState("");
+  // renovação de alvarás
+  const [alvaras, setAlvaras] = useState<AlvaraTipo[]>([]);
+  const [alvaraFiles, setAlvaraFiles] = useState<Partial<Record<AlvaraTipo, File | null>>>({});
+  const [cnpjDoc, setCnpjDoc] = useState<File | null>(null);
+  const [socioDocs, setSocioDocs] = useState<File[]>([]);
+  // solicitações diversas
+  const [empresaSol, setEmpresaSol] = useState("");
+  const [descricao, setDescricao] = useState("");
+  const [docsEmpresa, setDocsEmpresa] = useState<File[]>([]);
   const [baixaSocios, setBaixaSocios] = useState<SocioBaixaState[]>([emptySocioBaixa()]);
   const [observacoes, setObservacoes] = useState("");
   const [trap, setTrap] = useState(""); // campo-isca para robôs
@@ -270,6 +322,8 @@ export function IntakeForm({ token, clientName }: { token: string; clientName: s
 
   function buildPayload(): unknown {
     if (kind === "ABERTURA") return { kind, empresa, socios: sociosPayload(abSocios), observacoes };
+    if (kind === "RENOVACAO_ALVARA") return { kind, cnpj, alvaras, observacoes };
+    if (kind === "SOLICITACAO") return { kind, empresa: empresaSol, descricao, observacoes };
     if (kind === "BAIXA") return { kind, mei, cnpj, socios: baixaSocios.map(({ file: _file, ...rest }) => rest), observacoes };
     if (kind === "ALTERACAO") {
       const has = (t: AlteracaoTipo) => tipos.includes(t);
@@ -305,6 +359,20 @@ export function IntakeForm({ token, clientName }: { token: string; clientName: s
       else jobs.push({ key: "contrato", slot: "contrato", label: "Contrato social", file: contrato });
       if (tipos.includes("QUADRO_SOCIETARIO")) addSocios(altSocios, "alt");
     }
+    if (kind === "RENOVACAO_ALVARA") {
+      for (const a of alvaras) {
+        const f = alvaraFiles[a];
+        if (!f) missing = missing ?? `Anexe o último ${ALVARA_TIPO_LABELS[a].toLowerCase()}.`;
+        else jobs.push({ key: `alvara-${a}`, slot: "alvara", label: `Último ${ALVARA_TIPO_LABELS[a].toLowerCase()}`, file: f });
+      }
+      if (!contrato) missing = missing ?? "Anexe o contrato social da empresa.";
+      else jobs.push({ key: "contrato", slot: "contrato", label: "Contrato social", file: contrato });
+      if (socioDocs.length === 0) missing = missing ?? "Anexe o documento dos sócios.";
+      socioDocs.forEach((f, i) => jobs.push({ key: `rsocio-${i}`, slot: "socio", label: `Documento dos sócios (${i + 1})`, file: f }));
+      if (!cnpjDoc) missing = missing ?? "Anexe o CNPJ da empresa.";
+      else jobs.push({ key: "cnpjdoc", slot: "cnpj", label: "CNPJ", file: cnpjDoc });
+    }
+    if (kind === "SOLICITACAO") docsEmpresa.forEach((f, i) => jobs.push({ key: `sol-${i}`, slot: "outros", label: `Documento da empresa — ${f.name}`.slice(0, 120), file: f }));
     if (kind === "BAIXA") {
       if (!contrato) missing = "Anexe o contrato social da empresa.";
       else jobs.push({ key: "contrato", slot: "contrato", label: "Contrato social", file: contrato });
@@ -506,6 +574,54 @@ export function IntakeForm({ token, clientName }: { token: string; clientName: s
       {kind === "BAIXA" && (
         <Card title="Dados dos sócios">
           <SociosBaixaBlock socios={baixaSocios} setSocios={setBaixaSocios} />
+        </Card>
+      )}
+
+      {kind === "RENOVACAO_ALVARA" && (
+        <>
+          <Card title="Dados da empresa">
+            <Field label="CNPJ da empresa">
+              <Input value={cnpj} onChange={(e) => setCnpj(e.target.value)} inputMode="numeric" placeholder="00.000.000/0000-00" />
+            </Field>
+          </Card>
+          <Card title="Quais alvarás você quer renovar?">
+            <p className="-mt-2 text-xs text-muted-soft">Marque um ou os dois.</p>
+            <div className="space-y-2">
+              {ALVARA_TIPOS.map((a) => (
+                <label key={a} className={cn("flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-sm", alvaras.includes(a) ? "border-accent bg-accent-soft" : "border-border bg-surface")}>
+                  <input
+                    type="checkbox"
+                    checked={alvaras.includes(a)}
+                    onChange={() => setAlvaras((cur) => (cur.includes(a) ? cur.filter((x) => x !== a) : [...cur, a]))}
+                    className="h-4 w-4 accent-[rgb(var(--color-accent))]"
+                  />
+                  <span className="font-medium text-ink">{ALVARA_TIPO_LABELS[a]}</span>
+                </label>
+              ))}
+            </div>
+          </Card>
+          {alvaras.length > 0 && (
+            <Card title="Documentos para a renovação">
+              {alvaras.map((a) => (
+                <FilePicker key={a} label={`Último ${ALVARA_TIPO_LABELS[a].toLowerCase()} (anexar)`} file={alvaraFiles[a] ?? null} onChange={(f) => setAlvaraFiles((cur) => ({ ...cur, [a]: f }))} />
+              ))}
+              <FilePicker label="Contrato social (anexar)" file={contrato} onChange={setContrato} />
+              <MultiFilePicker label="Documento dos sócios — RG ou CNH (anexar)" files={socioDocs} onChange={setSocioDocs} />
+              <FilePicker label="CNPJ — cartão ou comprovante de inscrição (anexar)" file={cnpjDoc} onChange={setCnpjDoc} />
+            </Card>
+          )}
+        </>
+      )}
+
+      {kind === "SOLICITACAO" && (
+        <Card title="Sua solicitação">
+          <Field label="CNPJ ou nome da empresa">
+            <Input value={empresaSol} onChange={(e) => setEmpresaSol(e.target.value)} />
+          </Field>
+          <Field label="Descreva a solicitação" hint="Explique o que você precisa com o máximo de detalhes.">
+            <Textarea rows={5} value={descricao} onChange={(e) => setDescricao(e.target.value)} />
+          </Field>
+          <MultiFilePicker label="Documentos da empresa (anexar)" files={docsEmpresa} onChange={setDocsEmpresa} hint="Inclua aqui os documentos da empresa que ajudem no pedido. PDF, foto, Word ou Excel — até 4 MB por arquivo." />
         </Card>
       )}
 

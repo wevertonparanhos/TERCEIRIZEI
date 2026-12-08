@@ -119,6 +119,40 @@ describe("baixa e tipo", () => {
   });
 });
 
+describe("renovação de alvarás e solicitações diversas", () => {
+  it("renovação exige CNPJ válido e pelo menos um alvará", () => {
+    const base = { kind: "RENOVACAO_ALVARA", cnpj: "11222333000181" };
+    expect(parseIntake({ ...base, alvaras: ["FUNCIONAMENTO", "SANITARIO"] }).success).toBe(true);
+    expect(parseIntake({ ...base, alvaras: [] }).success).toBe(false);
+    expect(parseIntake({ ...base, alvaras: ["OUTRO"] }).success).toBe(false);
+    expect(parseIntake({ kind: "RENOVACAO_ALVARA", cnpj: "123", alvaras: ["SANITARIO"] }).success).toBe(false);
+  });
+  it("renovação pede um último alvará por tipo marcado, contrato social, documento dos sócios e CNPJ", () => {
+    const r = parseIntake({ kind: "RENOVACAO_ALVARA", cnpj: "11222333000181", alvaras: ["FUNCIONAMENTO", "SANITARIO"] });
+    expect(r.success).toBe(true);
+    if (r.success) {
+      expect(expectedFileSlots(r.data)).toEqual(["Último alvará de funcionamento", "Último alvará sanitário", "Contrato social", "Documento dos sócios", "CNPJ"]);
+      const s = summarizeIntake(r.data);
+      expect(s.title).toBe("RENOVAÇÃO DE ALVARÁ - CNPJ 11.222.333/0001-81");
+      expect(s.sections[0].rows).toContainEqual(["Alvarás a renovar", "Alvará de funcionamento; Alvará sanitário"]);
+    }
+  });
+  it("solicitação diversa exige empresa e descrição", () => {
+    expect(parseIntake({ kind: "SOLICITACAO", empresa: "Padaria X", descricao: "Preciso de uma certidão." }).success).toBe(true);
+    expect(parseIntake({ kind: "SOLICITACAO", empresa: "", descricao: "Preciso de uma certidão." }).success).toBe(false);
+    expect(parseIntake({ kind: "SOLICITACAO", empresa: "Padaria X", descricao: "  " }).success).toBe(false);
+  });
+  it("solicitação diversa vira tarefa com a descrição nas anotações", () => {
+    const r = parseIntake({ kind: "SOLICITACAO", empresa: "Padaria X", descricao: "Preciso de uma certidão." });
+    expect(r.success).toBe(true);
+    if (r.success) {
+      const s = summarizeIntake(r.data);
+      expect(s.title).toBe("SOLICITAÇÃO - PADARIA X");
+      expect(summaryToNotes(s)).toContain("Preciso de uma certidão.");
+    }
+  });
+});
+
 describe("resumo", () => {
   it("monta título, anotações e e-mail sem deixar passar HTML", () => {
     const r = parseIntake({ ...abertura, observacoes: "Urgente <b>hoje</b>" });

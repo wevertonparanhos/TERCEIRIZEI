@@ -92,7 +92,7 @@ export function IntakeLinkCard({
             </Button>
           </div>
           <p className="text-xs text-muted">
-            Envie este link para os seus clientes. Eles escolhem abertura, alteração ou baixa, preenchem os dados e anexam os documentos — a tarefa é criada
+            Envie este link para os seus clientes. Eles escolhem o serviço (abertura, alteração, baixa, renovação de alvarás ou solicitações diversas), preenchem os dados e anexam os documentos — a tarefa é criada
             sozinha e vocês dois recebem um e-mail com tudo que foi preenchido.
           </p>
           {!hasRecipient && (

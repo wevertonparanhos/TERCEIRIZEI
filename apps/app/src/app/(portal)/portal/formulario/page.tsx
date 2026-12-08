@@ -36,7 +36,7 @@ export default async function PortalFormularioPage() {
     <div className="mx-auto max-w-2xl p-4 sm:p-8">
       <h1 className="text-2xl font-bold text-ink">Meu formulário</h1>
       <p className="mt-1 text-sm text-muted">
-        Um link exclusivo seu para os seus clientes pedirem abertura, alteração ou baixa de empresa. Eles preenchem e anexam os documentos; a Terceirizei recebe tudo pronto e você é avisado por e-mail.
+        Um link exclusivo seu para os seus clientes fazerem pedidos: abertura, alteração, baixa de empresa, renovação de alvarás ou solicitações diversas. Eles preenchem e anexam os documentos; a Terceirizei recebe tudo pronto e você é avisado por e-mail.
       </p>
       <div className="mt-6 rounded-2xl border border-border/70 bg-surface p-6 shadow-sm">
         <IntakeLinkCard

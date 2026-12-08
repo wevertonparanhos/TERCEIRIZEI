@@ -19,6 +19,7 @@ import {
   summaryToHtml,
   summaryToNotes,
   type AlteracaoTipo,
+  type AlvaraTipo,
   type IntakeInput,
 } from "@/modules/intake/schema";
 
@@ -72,7 +73,8 @@ type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
 const MAX_PER_HOUR = 20;
 /** Tipos de solicitação que já existem na área de entrada; o que não existir é criado com o mesmo nome. */
-const KIND_TAG: Record<"ABERTURA" | "BAIXA", string> = { ABERTURA: "ABERTURA JUNTA", BAIXA: "Baixa de empresa" };
+const KIND_TAG = { ABERTURA: "ABERTURA JUNTA", BAIXA: "Baixa de empresa", SOLICITACAO: "SOLICITAÇÃO DIVERSA" } as const;
+const ALVARA_TAG: Record<AlvaraTipo, string> = { FUNCIONAMENTO: "RENOVAÇÃO DE ALVARÁ DE FUNCIONAMENTO", SANITARIO: "RENOVAÇÃO DE ALVARÁ SANITÁRIO" };
 const ALTERACAO_TAG: Record<AlteracaoTipo, string> = {
   ENDERECO: "ALTERAÇÃO DE ENDEREÇO",
   QUADRO_SOCIETARIO: "ALTERAÇÃO DE QSA",
@@ -116,7 +118,8 @@ export async function submitIntakeForm(token: string, raw: unknown, honeypot?: s
       (await prisma.kanbanStage.findFirst({ where: { workspaceId: workspace.id }, orderBy: { position: "asc" } }));
     if (!firstStage) return { ok: false, error: "Não foi possível registrar agora. Tente novamente mais tarde." };
 
-    const tagNames = data.kind === "ALTERACAO" ? data.tipos.map((t) => ALTERACAO_TAG[t]) : [KIND_TAG[data.kind]];
+    const tagNames =
+      data.kind === "ALTERACAO" ? data.tipos.map((t) => ALTERACAO_TAG[t]) : data.kind === "RENOVACAO_ALVARA" ? data.alvaras.map((a) => ALVARA_TAG[a]) : [KIND_TAG[data.kind]];
     const serviceTypeIds = await pickServiceTypes(link.tenantId, workspace.id, tagNames);
 
     const summary = summarizeIntake(data);
@@ -178,7 +181,8 @@ export async function uploadIntakeFile(token: string, submissionId: string, form
 
     const slot = String(formData.get("slot") ?? "");
     const label = String(formData.get("label") ?? "").trim().slice(0, 120) || file.name;
-    const category = slot === "contrato" ? "DOCUMENTOS_SOCIETARIOS" : "DOCUMENTOS_PESSOAIS";
+    const category =
+      slot === "contrato" ? "DOCUMENTOS_SOCIETARIOS" : slot === "alvara" ? "CERTIDOES" : slot === "cnpj" ? "DOCUMENTACAO_CADASTRAL" : slot === "outros" ? "OUTROS" : "DOCUMENTOS_PESSOAIS";
 
     const uploaderId = await pickUploaderId(link.tenantId, link.clientId);
     if (!uploaderId) return { ok: false, error: "Não foi possível anexar agora. Tente novamente mais tarde." };
