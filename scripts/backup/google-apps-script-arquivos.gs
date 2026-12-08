@@ -4,7 +4,10 @@
  *
  * Como funciona: a cada hora, pergunta ao sistema quais arquivos existem e copia para o Drive só os que
  * ainda não estão lá (incremental). Fica em "Backups Terceirizei OS - Arquivos" > uma pasta por cliente.
- * Arquivos nunca são apagados do Drive (mesmo que sejam removidos do sistema) — é um backup.
+ * Retenção: o arquivo de uma tarefa CONCLUÍDA fica 30 dias no Drive (contados de quando a tarefa entrou em
+ * "Concluído") e depois a cópia do Drive vai para a lixeira (o Drive a apaga de vez em 30 dias). Só a cópia do Drive
+ * é removida; o arquivo no sistema continua. Arquivos de tarefas abertas, ou sem tarefa, ficam no Drive sem prazo.
+ * Se a tarefa for reaberta, o arquivo volta para o Drive na próxima execução.
  *
  * Passo a passo (uma vez só):
  *  1. No MESMO projeto do script.google.com onde já está o backup das tabelas, crie um novo arquivo
@@ -34,6 +37,7 @@ function executarBackupArquivos() {
     const pastasClientes = {};
     let copiados = 0;
     let jaExistiam = 0;
+    let removidos = 0;
     let offset = 0;
     let total = 0;
     let incompleto = false;
@@ -50,6 +54,15 @@ function executarBackupArquivos() {
         const clienteNome = limparNome_(f.clientName) || "sem-nome";
         const pasta = pastasClientes[clienteNome] || (pastasClientes[clienteNome] = pastaFilha_(raiz, clienteNome));
         const nome = f.documentId.slice(0, 8) + "-v" + f.version + "-" + limparNome_(f.fileName);
+        if (f.expired) {
+          // Tarefa concluída há 30+ dias: remove a cópia do Drive (vai para a lixeira) e não recria.
+          const antigos = pasta.getFilesByName(nome);
+          while (antigos.hasNext()) {
+            antigos.next().setTrashed(true);
+            removidos++;
+          }
+          continue;
+        }
         if (pasta.getFilesByName(nome).hasNext()) {
           jaExistiam++;
           continue;
@@ -63,7 +76,7 @@ function executarBackupArquivos() {
       offset += ARQUIVOS_POR_PAGINA;
     }
 
-    Logger.log("Arquivos: " + total + " no sistema, " + jaExistiam + " já estavam no Drive, " + copiados + " copiados agora." + (incompleto ? " Tempo esgotado: o resto continua na próxima execução." : ""));
+    Logger.log("Arquivos: " + total + " no sistema, " + jaExistiam + " já estavam no Drive, " + copiados + " copiados agora, " + removidos + " removidos (tarefa concluída há 30+ dias)." + (incompleto ? " Tempo esgotado: o resto continua na próxima execução." : ""));
   } catch (erro) {
     MailApp.sendEmail(
       Session.getEffectiveUser().getEmail(),

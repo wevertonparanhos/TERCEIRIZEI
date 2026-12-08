@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@terceirizei/db";
 import { checkBackupToken } from "@/lib/backup-auth";
+import { retentionStatus } from "@/lib/backup-retention";
 
 export const dynamic = "force-dynamic";
 
@@ -28,24 +29,49 @@ export async function GET(request: Request) {
         fileName: true,
         sizeBytes: true,
         version: true,
-        document: { select: { id: true, name: true, category: true, client: { select: { name: true } } } },
+        document: {
+          select: {
+            id: true,
+            name: true,
+            category: true,
+            client: { select: { name: true } },
+            process: {
+              select: {
+                updatedAt: true,
+                stageId: true,
+                stage: { select: { label: true } },
+                stageHistory: { select: { toStageId: true, changedAt: true }, orderBy: { changedAt: "desc" } },
+              },
+            },
+          },
+        },
       },
     }),
   ]);
+  const now = new Date();
 
   return NextResponse.json({
     total,
     offset,
     limit,
-    files: versions.map((v) => ({
-      path: v.storagePath,
-      fileName: v.fileName,
-      sizeBytes: v.sizeBytes,
-      version: v.version,
-      documentId: v.document.id,
-      documentName: v.document.name,
-      category: v.document.category,
-      clientName: v.document.client.name,
-    })),
+    files: versions.map((v) => {
+      const process = v.document.process;
+      // Quando a tarefa entrou na etapa atual; sem histórico, usa a última alteração da tarefa.
+      const concludedAt = process ? (process.stageHistory.find((h) => h.toStageId === process.stageId)?.changedAt ?? process.updatedAt) : null;
+      const retention = process && concludedAt ? retentionStatus({ stageLabel: process.stage.label, concludedAt, now }) : { expiresAt: null, expired: false };
+      return {
+        path: v.storagePath,
+        fileName: v.fileName,
+        sizeBytes: v.sizeBytes,
+        version: v.version,
+        documentId: v.document.id,
+        documentName: v.document.name,
+        category: v.document.category,
+        clientName: v.document.client.name,
+        // true = tarefa concluída há 30+ dias: a cópia do Drive deve ser removida (e não recriada).
+        expired: retention.expired,
+        expiresAt: retention.expiresAt?.toISOString() ?? null,
+      };
+    }),
   });
 }
