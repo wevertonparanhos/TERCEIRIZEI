@@ -8,6 +8,8 @@ import { PortalSettingsForm } from "@/modules/portal/portal-settings-form";
 import { PortalVisibilityList } from "@/modules/portal/portal-visibility-list";
 import { PortalQuestionsEditor } from "@/modules/portal/portal-questions-editor";
 import { DEFAULT_ACCENT } from "@/modules/portal/settings";
+import { IntakeLinkCard } from "@/modules/intake/intake-link-card";
+import { setIntakeLinkEnabled, regenerateIntakeLink } from "@/modules/intake/actions";
 
 export default async function ClientePortalConfigPage({ params }: { params: { id: string } }) {
   const user = await getCurrentUser();
@@ -128,6 +130,22 @@ export default async function ClientePortalConfigPage({ params }: { params: { id
             reviewRequests: settings?.reviewRequests ?? true,
             allowApprovals: settings?.allowApprovals ?? true,
           }}
+        />
+      </section>
+
+      <section className={card}>
+        <h2 className="text-base font-semibold text-ink">Link do formulário (abertura, alteração e baixa)</h2>
+        <p className="mb-4 text-xs text-muted">
+          Link próprio deste cliente para ele enviar aos clientes dele. O formulário cria a tarefa e avisa por e-mail a equipe e o cliente.
+        </p>
+        <IntakeLinkCard
+          clientId={client.id}
+          enabled={settings?.intakeEnabled ?? false}
+          token={settings?.intakeToken ?? null}
+          canManage
+          hasRecipient={!!client.email || !!portalUser}
+          setEnabled={setIntakeLinkEnabled}
+          regenerate={regenerateIntakeLink}
         />
       </section>
 

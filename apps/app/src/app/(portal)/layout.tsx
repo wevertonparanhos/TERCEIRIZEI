@@ -10,6 +10,7 @@ const NAV_ITEMS = [
   { href: "/portal", label: "Dashboard" },
   { href: "/portal/processos", label: "Minhas Tarefas" },
   { href: "/portal/nova-demanda", label: "Nova Demanda" },
+  { href: "/portal/formulario", label: "Meu formulário" },
   { href: "/portal/chat", label: "Chat" },
   { href: "/portal/propostas", label: "Propostas" },
   { href: "/portal/documentos", label: "Documentos" },

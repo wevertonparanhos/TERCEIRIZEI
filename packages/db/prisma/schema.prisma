@@ -1147,6 +1147,9 @@ model ClientPortalSettings {
   /// pedidos do cliente passam pela caixa de revisao (false = viram tarefa na hora)
   reviewRequests Boolean  @default(true) @map("review_requests")
   allowApprovals Boolean  @default(true) @map("allow_approvals")
+  /// link publico do formulario (Abertura/Alteracao/Baixa) ligado; o token e a parte secreta do link
+  intakeEnabled  Boolean  @default(false) @map("intake_enabled")
+  intakeToken    String?  @unique @map("intake_token")
   updatedAt      DateTime @default(now()) @updatedAt @map("updated_at")
 
   client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
@@ -1253,4 +1256,22 @@ model ClientMessageRead {
 
   @@id([clientId, userId])
   @@map("client_message_reads")
+}
+
+// Envio do formulario publico do cliente (Abertura / Alteracao / Baixa): guarda o que foi preenchido e a tarefa gerada.
+// Sem relacoes declaradas: as chaves estrangeiras existem so no SQL (049), o acesso e sempre pelo servidor.
+model IntakeSubmission {
+  id          String    @id @default(uuid()) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  clientId    String    @map("client_id") @db.Uuid
+  processId   String?   @map("process_id") @db.Uuid
+  kind        String
+  payload     Json      @default("{}")
+  filesCount  Int       @default(0) @map("files_count")
+  finalizedAt DateTime? @map("finalized_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@index([clientId, createdAt])
+  @@index([tenantId])
+  @@map("intake_submissions")
 }

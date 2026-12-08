@@ -16,6 +16,7 @@ import { addDays } from "@/modules/processes/labels";
 import { parseStartDate } from "@/modules/processes/start-date";
 import { excerptOf, normalizeTitle, parseMoneyInput } from "@/modules/processes/text-input";
 import { sendEmail } from "@/lib/email";
+import { nextProcessNumber, saveServiceTypeTags } from "@/modules/processes/process-helpers";
 import { syncInvoicesAfterInstallmentChange } from "@/modules/finance/sync";
 import { deliverableRespondedEmail } from "@/lib/email-templates";
 
@@ -48,24 +49,6 @@ async function loadProcessForWrite(processId: string, user: CurrentUser) {
   }
   if (user.role === "FINANCEIRO") throw new Error("Financeiro tem acesso somente leitura a tarefas.");
   return process;
-}
-
-/** Guarda todas as etiquetas (tipos de solicitação) da tarefa; a primeira também fica em Process.serviceTypeId. */
-async function saveServiceTypeTags(processId: string, serviceTypeIds: string[]) {
-  await prisma.processServiceType.createMany({
-    data: serviceTypeIds.map((serviceTypeId) => ({ processId, serviceTypeId })),
-    skipDuplicates: true,
-  });
-}
-
-async function nextProcessNumber(tenantId: string): Promise<number> {
-  const rows = await prisma.$queryRaw<{ value: number }[]>`
-    insert into tenant_counters (tenant_id, key, value)
-    values (${tenantId}::uuid, 'process', 1)
-    on conflict (tenant_id, key) do update set value = tenant_counters.value + 1
-    returning value
-  `;
-  return rows[0].value;
 }
 
 /** Abre um processo direto — antes existia um passo intermediário de

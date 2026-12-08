@@ -155,3 +155,37 @@ export function staffInviteEmail(params: { name: string; roleLabel: string; link
     ),
   };
 }
+
+const escHtml = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/** Aviso de um formulário público preenchido: um e-mail para a equipe (com o botão da tarefa) e outro para o cliente. */
+export function intakeReceivedEmail(params: {
+  audience: "staff" | "client";
+  clientName: string;
+  kindLabel: string;
+  taskTitle: string;
+  processId: string;
+  processNumber: number;
+  summaryHtml: string;
+  files: string[];
+}) {
+  const client = escHtml(params.clientName);
+  const title =
+    params.audience === "staff"
+      ? `Novo formulário de ${params.clientName}: ${params.kindLabel}`
+      : `Recebemos o formulário (${params.kindLabel})`;
+  const intro =
+    params.audience === "staff"
+      ? `<p>Um cliente de <b>${client}</b> preencheu o formulário de <b>${escHtml(params.kindLabel)}</b>. A tarefa <b>#${params.processNumber}</b> — ${escHtml(params.taskTitle)} — já foi criada.</p>`
+      : `<p>O formulário de <b>${escHtml(params.kindLabel)}</b> do seu cliente foi recebido pela Terceirizei e já está na nossa fila de trabalho. Abaixo, os dados enviados.</p>`;
+  const files = params.files.length
+    ? `<p style="margin:16px 0 4px;color:#1B2558;font-weight:700;">Arquivos anexados</p><ul style="margin:0;padding-left:18px;font-size:13px;">${params.files.map((f) => `<li>${escHtml(f)}</li>`).join("")}</ul>`
+    : "";
+  return {
+    subject: title,
+    html:
+      params.audience === "staff"
+        ? layout(title, title, `${intro}${params.summaryHtml}${files}`, `${APP_URL}/processos/${params.processId}`, "Abrir tarefa")
+        : layout(title, title, `${intro}${params.summaryHtml}${files}`),
+  };
+}

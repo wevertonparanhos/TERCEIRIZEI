@@ -9,14 +9,12 @@ import {
   documentUploadSchema,
   documentRequestSchema,
   DOCUMENT_CATEGORIES,
-  MAX_UPLOAD_SIZE_BYTES,
-  ALLOWED_MIME_TYPES,
   type DocumentRequestInput,
 } from "@/lib/validations/document-upload";
 import { sendEmail } from "@/lib/email";
+import { DOCUMENTS_BUCKET as BUCKET, sanitizeFileName, validateFile, storeNewDocument } from "@/modules/documents/upload";
 import { documentRequestedEmail, documentReceivedEmail } from "@/lib/email-templates";
 
-const BUCKET = "documents";
 
 // A conexão do Prisma bypassa RLS (role postgres) — tenant_id/client_id explícitos
 // em todo where/data abaixo são a real fronteira de isolamento nesta camada.
@@ -42,17 +40,6 @@ async function assertClientInTenant(clientId: string, tenantId: string) {
   if (!client) throw new Error("Cliente não encontrado.");
 }
 
-function sanitizeFileName(name: string): string {
-  return name.normalize("NFKD").replace(/[^\w.\-]/g, "_");
-}
-
-function validateFile(file: File) {
-  if (file.size === 0) throw new Error("Selecione um arquivo.");
-  if (file.size > MAX_UPLOAD_SIZE_BYTES) throw new Error("Arquivo maior que 20MB.");
-  if (!ALLOWED_MIME_TYPES.includes(file.type)) {
-    throw new Error("Tipo de arquivo não permitido. Envie PDF, imagem, Word ou Excel.");
-  }
-}
 
 async function performUpload(params: {
   tenantId: string;
@@ -76,26 +63,7 @@ async function performUpload(params: {
     category: (DOCUMENT_CATEGORIES as readonly string[]).includes(typedCategory) ? typedCategory : "OUTROS",
   });
 
-  const document = await prisma.document.create({
-    data: { tenantId, clientId, processId, category: data.category, name: data.name, uploadedById: uploaderId },
-  });
-
-  const path = `${tenantId}/${clientId}/${document.id}/v1-${sanitizeFileName(file.name)}`;
-  const admin = createSupabaseAdminClient();
-  const { error } = await admin.storage.from(BUCKET).upload(path, file, { contentType: file.type });
-  if (error) throw new Error(`Falha ao enviar arquivo: ${error.message}`);
-
-  await prisma.documentVersion.create({
-    data: {
-      documentId: document.id,
-      version: 1,
-      storagePath: path,
-      fileName: file.name,
-      sizeBytes: file.size,
-      mimeType: file.type,
-      uploadedById: uploaderId,
-    },
-  });
+  const document = await storeNewDocument({ tenantId, clientId, processId, uploaderId, file, name: data.name, category: data.category });
 
   if (requestId) {
     await prisma.documentRequest.updateMany({
