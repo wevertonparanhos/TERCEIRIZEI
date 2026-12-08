@@ -62,7 +62,7 @@ const emptyEmpresa = {
   telefoneComercial: "",
 };
 
-type FileJob = { key: string; slot: "socio" | "contrato" | "alvara" | "cnpj" | "outros"; label: string; file: File };
+type FileJob = { key: string; slot: "socio" | "contrato" | "alvara" | "cnpj" | "iptu" | "outros"; label: string; file: File };
 
 function checkFile(file: File): string | null {
   if (file.size > MAX_INTAKE_FILE_BYTES) return `"${file.name}" passa de 4 MB. Envie uma versão menor (uma foto menos pesada ou um PDF compactado).`;
@@ -296,6 +296,7 @@ export function IntakeForm({ token, clientName }: { token: string; clientName: s
   const [alvaras, setAlvaras] = useState<AlvaraTipo[]>([]);
   const [alvaraFiles, setAlvaraFiles] = useState<Partial<Record<AlvaraTipo, File | null>>>({});
   const [cnpjDoc, setCnpjDoc] = useState<File | null>(null);
+  const [iptuFile, setIptuFile] = useState<File | null>(null);
   const [socioDocs, setSocioDocs] = useState<File[]>([]);
   // solicitações diversas
   const [empresaSol, setEmpresaSol] = useState("");
@@ -353,10 +354,18 @@ export function IntakeForm({ token, clientName }: { token: string; clientName: s
         if (!s.file) missing = missing ?? `Anexe o RG ou a CNH do sócio ${i + 1}${s.nome ? ` (${s.nome})` : ""}.`;
         else jobs.push({ key: `${prefix}-${i}`, slot: "socio", label: `RG ou CNH — ${s.nome || `sócio ${i + 1}`}`, file: s.file });
       });
-    if (kind === "ABERTURA") addSocios(abSocios, "ab");
+    const addIptu = () => {
+      if (!iptuFile) missing = missing ?? "Anexe o arquivo do IPTU.";
+      else jobs.push({ key: "iptu", slot: "iptu", label: "IPTU", file: iptuFile });
+    };
+    if (kind === "ABERTURA") {
+      addIptu();
+      addSocios(abSocios, "ab");
+    }
     if (kind === "ALTERACAO") {
       if (!contrato) missing = "Anexe o contrato social da empresa.";
       else jobs.push({ key: "contrato", slot: "contrato", label: "Contrato social", file: contrato });
+      if (tipos.includes("ENDERECO")) addIptu();
       if (tipos.includes("QUADRO_SOCIETARIO")) addSocios(altSocios, "alt");
     }
     if (kind === "RENOVACAO_ALVARA") {
@@ -496,6 +505,7 @@ export function IntakeForm({ token, clientName }: { token: string; clientName: s
                 <Input value={empresa.metragem} onChange={(e) => setEmp({ metragem: e.target.value })} placeholder="Ex.: 40 m²" />
               </Field>
             </div>
+            <FilePicker label="IPTU do imóvel (anexar)" file={iptuFile} onChange={setIptuFile} />
             <Field label="Endereço completo">
               <Input value={empresa.endereco} onChange={(e) => setEmp({ endereco: e.target.value })} placeholder="Rua, número, sala, bairro, cidade/UF, CEP" />
             </Field>
@@ -649,6 +659,7 @@ export function IntakeForm({ token, clientName }: { token: string; clientName: s
                   <Input value={end.area} onChange={(e) => setEnd({ ...end, area: e.target.value })} placeholder="Ex.: 40 m²" />
                 </Field>
               </div>
+              <FilePicker label="IPTU do imóvel (anexar)" file={iptuFile} onChange={setIptuFile} />
               <Field label="Endereço completo">
                 <Input value={end.endereco} onChange={(e) => setEnd({ ...end, endereco: e.target.value })} placeholder="Rua, número, sala, bairro, cidade/UF, CEP" />
               </Field>

@@ -212,9 +212,10 @@ export function parseIntake(raw: unknown): { success: true; data: IntakeInput } 
 
 /** Quantos arquivos o formulário pede (para o aviso de "arquivos enviados"). */
 export function expectedFileSlots(data: IntakeInput): string[] {
-  if (data.kind === "ABERTURA") return data.socios.map((_, i) => `RG ou CNH — sócio ${i + 1}`);
+  if (data.kind === "ABERTURA") return ["IPTU", ...data.socios.map((_, i) => `RG ou CNH — sócio ${i + 1}`)];
   if (data.kind === "ALTERACAO") {
     const slots = ["Contrato social"];
+    if (data.tipos.includes("ENDERECO")) slots.push("IPTU");
     if (data.tipos.includes("QUADRO_SOCIETARIO")) (data.socios ?? []).forEach((_, i) => slots.push(`RG ou CNH — sócio ${i + 1}`));
     return slots;
   }

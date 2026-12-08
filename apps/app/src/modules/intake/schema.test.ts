@@ -58,7 +58,7 @@ describe("formulário de abertura", () => {
   it("pede um arquivo (RG ou CNH) por sócio", () => {
     const r = parseIntake({ ...abertura, socios: [socio, socio] });
     if (!r.success) throw new Error("deveria validar");
-    expect(expectedFileSlots(r.data)).toEqual(["RG ou CNH — sócio 1", "RG ou CNH — sócio 2"]);
+    expect(expectedFileSlots(r.data)).toEqual(["IPTU", "RG ou CNH — sócio 1", "RG ou CNH — sócio 2"]);
   });
 });
 
@@ -87,6 +87,11 @@ describe("formulário de alteração", () => {
     const r = parseIntake({ ...base, tipos: ["QUADRO_SOCIETARIO"], socios: [socio] });
     if (!r.success) throw new Error("deveria validar");
     expect(expectedFileSlots(r.data)).toEqual(["Contrato social", "RG ou CNH — sócio 1"]);
+  });
+  it("alteração de endereço pede também o arquivo do IPTU", () => {
+    const r = parseIntake(base);
+    if (!r.success) throw new Error("deveria validar");
+    expect(expectedFileSlots(r.data)).toEqual(["Contrato social", "IPTU"]);
   });
   it("aceita vários tipos ao mesmo tempo", () => {
     const r = parseIntake({ ...base, tipos: ["ENDERECO", "QUOTAS", "DADOS_SOCIOS"], novaDistribuicaoQuotas: "60/40", quaisDadosSocios: "Estado civil do sócio 2" });

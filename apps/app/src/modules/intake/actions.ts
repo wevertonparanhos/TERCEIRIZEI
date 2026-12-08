@@ -182,7 +182,7 @@ export async function uploadIntakeFile(token: string, submissionId: string, form
     const slot = String(formData.get("slot") ?? "");
     const label = String(formData.get("label") ?? "").trim().slice(0, 120) || file.name;
     const category =
-      slot === "contrato" ? "DOCUMENTOS_SOCIETARIOS" : slot === "alvara" ? "CERTIDOES" : slot === "cnpj" ? "DOCUMENTACAO_CADASTRAL" : slot === "outros" ? "OUTROS" : "DOCUMENTOS_PESSOAIS";
+      slot === "contrato" ? "DOCUMENTOS_SOCIETARIOS" : slot === "alvara" ? "CERTIDOES" : slot === "cnpj" || slot === "iptu" ? "DOCUMENTACAO_CADASTRAL" : slot === "outros" ? "OUTROS" : "DOCUMENTOS_PESSOAIS";
 
     const uploaderId = await pickUploaderId(link.tenantId, link.clientId);
     if (!uploaderId) return { ok: false, error: "Não foi possível anexar agora. Tente novamente mais tarde." };
