@@ -7,6 +7,8 @@ import { getPaymentStatus, PAYMENT_STATUS_LABELS, PAYMENT_STATUS_BADGE_VARIANT }
 import { FREQUENCY_LABELS, isRecurringTaskDue } from "@/modules/recurring-tasks/labels";
 import { completeRecurringTaskOccurrence } from "@/modules/recurring-tasks/actions";
 import { CompleteRecurringTaskButton } from "@/modules/recurring-tasks/complete-button";
+import { ReceiveButton } from "@/modules/finance/receive-button";
+import { markInstallmentPaid } from "@/modules/processes/actions";
 import { buttonVariants } from "@/components/ui/button";
 import { WhatsAppLink } from "@/components/whatsapp-link";
 import { ClientForm } from "@/modules/clients/client-form";
@@ -199,6 +201,9 @@ export default async function ClienteDetalhePage({ params }: { params: { id: str
                         {currencyFormatter.format(Number(p.value))}
                       </span>
                       <Badge variant={PAYMENT_STATUS_BADGE_VARIANT[status]}>{PAYMENT_STATUS_LABELS[status]}</Badge>
+                      {canWrite && !p.paidAt && (
+                        <ReceiveButton processId={p.processId} installmentId={p.id} markPaid={markInstallmentPaid} label="Marcar como paga" />
+                      )}
                     </div>
                   </li>
                 );
