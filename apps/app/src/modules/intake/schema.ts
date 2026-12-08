@@ -155,17 +155,15 @@ export const socioBaixaSchema = z.object({
 });
 export type SocioBaixa = z.infer<typeof socioBaixaSchema>;
 
+const sociosBaixaList = z.array(socioBaixaSchema).min(1, "Informe pelo menos um sócio.").max(MAX_SOCIOS, `No máximo ${MAX_SOCIOS} sócios por envio.`);
+
 const baixaSchema = z
   .object({
     kind: z.literal("BAIXA"),
     mei: z.enum(SIM_NAO, { errorMap: () => ({ message: "Informe se a empresa é MEI: sim ou não." }) }),
     cnpj,
-    // MEI não tem contrato social nem sócios: só as empresas que não são MEI informam os sócios.
-    socios: z.array(socioBaixaSchema).max(MAX_SOCIOS, `No máximo ${MAX_SOCIOS} sócios por envio.`).optional(),
+    socios: sociosBaixaList,
     observacoes: optionalText(),
-  })
-  .superRefine((d, ctx) => {
-    if (d.mei === "Não" && (d.socios?.length ?? 0) === 0) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["socios"], message: "Informe pelo menos um sócio." });
   });
 
 export type IntakeInput = z.infer<typeof aberturaSchema> | z.infer<typeof alteracaoSchema> | z.infer<typeof baixaSchema>;
@@ -188,8 +186,7 @@ export function expectedFileSlots(data: IntakeInput): string[] {
     if (data.tipos.includes("QUADRO_SOCIETARIO")) (data.socios ?? []).forEach((_, i) => slots.push(`RG ou CNH — sócio ${i + 1}`));
     return slots;
   }
-  if (data.mei === "Sim") return [];
-  return ["Contrato social", ...(data.socios ?? []).map((_, i) => `Documento — sócio ${i + 1}`)];
+  return ["Contrato social", ...data.socios.map((_, i) => `Documento — sócio ${i + 1}`)];
 }
 
 // ---------- resumo legível (anotações da tarefa e e-mails) ----------
@@ -269,9 +266,7 @@ export function summarizeIntake(data: IntakeInput): IntakeSummary {
     subtitle: INTAKE_KIND_LABELS.BAIXA,
     sections: [
       { heading: "Empresa", rows: present([["MEI", data.mei], ["CNPJ", formatCnpj(data.cnpj)]]) },
-      ...(data.mei === "Não"
-        ? (data.socios ?? []).map((s, i) => ({ heading: `Sócio ${i + 1}`, rows: present([["Nome", s.nome], ["Endereço completo", s.endereco]]) }))
-        : []),
+      ...data.socios.map((s, i) => ({ heading: `Sócio ${i + 1}`, rows: present([["Nome", s.nome], ["Endereço completo", s.endereco]]) })),
       ...(data.observacoes ? [{ heading: "Observações", rows: [["", data.observacoes]] as [string, string][] }] : []),
     ],
   };

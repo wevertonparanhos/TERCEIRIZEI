@@ -270,7 +270,7 @@ export function IntakeForm({ token, clientName }: { token: string; clientName: s
 
   function buildPayload(): unknown {
     if (kind === "ABERTURA") return { kind, empresa, socios: sociosPayload(abSocios), observacoes };
-    if (kind === "BAIXA") return { kind, mei, cnpj, socios: mei === "Não" ? baixaSocios.map(({ file: _file, ...rest }) => rest) : undefined, observacoes };
+    if (kind === "BAIXA") return { kind, mei, cnpj, socios: baixaSocios.map(({ file: _file, ...rest }) => rest), observacoes };
     if (kind === "ALTERACAO") {
       const has = (t: AlteracaoTipo) => tipos.includes(t);
       return {
@@ -305,7 +305,7 @@ export function IntakeForm({ token, clientName }: { token: string; clientName: s
       else jobs.push({ key: "contrato", slot: "contrato", label: "Contrato social", file: contrato });
       if (tipos.includes("QUADRO_SOCIETARIO")) addSocios(altSocios, "alt");
     }
-    if (kind === "BAIXA" && mei === "Não") {
+    if (kind === "BAIXA") {
       if (!contrato) missing = "Anexe o contrato social da empresa.";
       else jobs.push({ key: "contrato", slot: "contrato", label: "Contrato social", file: contrato });
       baixaSocios.forEach((s, i) => {
@@ -499,11 +499,11 @@ export function IntakeForm({ token, clientName }: { token: string; clientName: s
               </Select>
             </Field>
           )}
-          {(kind === "ALTERACAO" || (kind === "BAIXA" && mei === "Não")) && <FilePicker label="Contrato social (anexar)" file={contrato} onChange={setContrato} />}
+          {(kind === "ALTERACAO" || kind === "BAIXA") && <FilePicker label="Contrato social (anexar)" file={contrato} onChange={setContrato} />}
         </Card>
       )}
 
-      {kind === "BAIXA" && mei === "Não" && (
+      {kind === "BAIXA" && (
         <Card title="Dados dos sócios">
           <SociosBaixaBlock socios={baixaSocios} setSocios={setBaixaSocios} />
         </Card>
