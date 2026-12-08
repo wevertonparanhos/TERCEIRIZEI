@@ -37,7 +37,7 @@ export const ALTERACAO_TIPO_LABELS: Record<AlteracaoTipo, string> = {
 export const MAX_SOCIOS = 10;
 /** Cada arquivo viaja numa chamada própria; o limite da hospedagem para o corpo de uma chamada é ~4,5 MB. */
 export const MAX_INTAKE_FILE_BYTES = 4 * 1024 * 1024;
-export const MAX_INTAKE_FILES = 20;
+export const MAX_INTAKE_FILES = 60;
 /** Arquivos que podem vir num mesmo campo de "vários documentos" (documentos dos sócios, documentos da empresa). */
 export const MAX_MULTI_FILES = 8;
 

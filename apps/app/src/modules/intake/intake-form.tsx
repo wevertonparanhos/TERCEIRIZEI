@@ -10,6 +10,7 @@ import { submitIntakeForm, uploadIntakeFile, finalizeIntake } from "@/modules/in
 import {
   ALVARA_TIPOS,
   ALVARA_TIPO_LABELS,
+  MAX_INTAKE_FILES,
   MAX_MULTI_FILES,
   ALTERACAO_TIPOS,
   ALTERACAO_TIPO_LABELS,
@@ -46,8 +47,8 @@ const OK_TYPES = [
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 ];
 
-type SocioState = { nome: string; estadoCivil: string; quotas: string; endereco: string; telefone: string; email: string; file: File | null };
-const emptySocio = (): SocioState => ({ nome: "", estadoCivil: "", quotas: "", endereco: "", telefone: "", email: "", file: null });
+type SocioState = { nome: string; estadoCivil: string; quotas: string; endereco: string; telefone: string; email: string; files: File[] };
+const emptySocio = (): SocioState => ({ nome: "", estadoCivil: "", quotas: "", endereco: "", telefone: "", email: "", files: [] });
 const emptyEmpresa = {
   indiceCadastral: "",
   endereco: "",
@@ -89,30 +90,6 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
       <h2 className="mb-4 text-base font-bold text-ink">{title}</h2>
       <div className="space-y-4">{children}</div>
     </section>
-  );
-}
-
-function FilePicker({ label, file, onChange }: { label: string; file: File | null; onChange: (f: File | null) => void }) {
-  const [problem, setProblem] = useState<string | null>(null);
-  return (
-    <div className="space-y-1">
-      <span className="text-sm font-medium text-ink">{label}</span>
-      <input
-        type="file"
-        accept={ACCEPT}
-        className="block w-full text-sm text-muted file:mr-3 file:rounded-md file:border-0 file:bg-accent-soft file:px-3 file:py-2 file:text-sm file:font-medium file:text-accent"
-        onChange={(e) => {
-          const f = e.target.files?.[0] ?? null;
-          const err = f ? checkFile(f) : null;
-          setProblem(err);
-          onChange(err ? null : f);
-          if (err) e.target.value = "";
-        }}
-      />
-      {file && !problem && <span className="block text-xs text-muted-soft">Selecionado: {file.name}</span>}
-      {problem && <span className="block text-xs text-red-600">{problem}</span>}
-      <span className="block text-xs text-muted-soft">PDF, foto, Word ou Excel — até 4 MB por arquivo.</span>
-    </div>
   );
 }
 
@@ -182,7 +159,7 @@ function SocioFields({
       <Field label="Nome completo">
         <Input value={value.nome} onChange={(e) => set({ nome: e.target.value })} autoComplete="off" />
       </Field>
-      <FilePicker label="RG ou CNH (foto ou PDF)" file={value.file} onChange={(file) => set({ file })} />
+      <MultiFilePicker label="RG ou CNH (foto ou PDF)" files={value.files} onChange={(files) => set({ files })} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Estado civil">
           <Select value={value.estadoCivil} onChange={(e) => set({ estadoCivil: e.target.value })}>
@@ -235,8 +212,8 @@ function SociosBlock({ socios, setSocios, title }: { socios: SocioState[]; setSo
   );
 }
 
-type SocioBaixaState = { nome: string; endereco: string; file: File | null };
-const emptySocioBaixa = (): SocioBaixaState => ({ nome: "", endereco: "", file: null });
+type SocioBaixaState = { nome: string; endereco: string; files: File[] };
+const emptySocioBaixa = (): SocioBaixaState => ({ nome: "", endereco: "", files: [] });
 
 function SociosBaixaBlock({ socios, setSocios }: { socios: SocioBaixaState[]; setSocios: (s: SocioBaixaState[]) => void }) {
   return (
@@ -256,7 +233,7 @@ function SociosBaixaBlock({ socios, setSocios }: { socios: SocioBaixaState[]; se
             <Field label="Nome completo">
               <Input value={s.nome} onChange={(e) => set({ nome: e.target.value })} autoComplete="off" />
             </Field>
-            <FilePicker label="Documento do sócio — RG ou CNH (anexar)" file={s.file} onChange={(file) => set({ file })} />
+            <MultiFilePicker label="Documento do sócio — RG ou CNH (anexar)" files={s.files} onChange={(files) => set({ files })} />
             <Field label="Endereço completo do sócio">
               <Input value={s.endereco} onChange={(e) => set({ endereco: e.target.value })} placeholder="Rua, número, complemento, bairro, cidade/UF, CEP" />
             </Field>
@@ -281,7 +258,7 @@ export function IntakeForm({ token, clientName }: { token: string; clientName: s
   const [abSocios, setAbSocios] = useState<SocioState[]>([emptySocio()]);
   // alteração / baixa
   const [cnpj, setCnpj] = useState("");
-  const [contrato, setContrato] = useState<File | null>(null);
+  const [contratos, setContratos] = useState<File[]>([]);
   const [tipos, setTipos] = useState<AlteracaoTipo[]>([]);
   const [end, setEnd] = useState({ iptu: "", endereco: "", area: "" });
   const [altSocios, setAltSocios] = useState<SocioState[]>([emptySocio()]);
@@ -294,9 +271,9 @@ export function IntakeForm({ token, clientName }: { token: string; clientName: s
   const [mei, setMei] = useState("");
   // renovação de alvarás
   const [alvaras, setAlvaras] = useState<AlvaraTipo[]>([]);
-  const [alvaraFiles, setAlvaraFiles] = useState<Partial<Record<AlvaraTipo, File | null>>>({});
-  const [cnpjDoc, setCnpjDoc] = useState<File | null>(null);
-  const [iptuFile, setIptuFile] = useState<File | null>(null);
+  const [alvaraFiles, setAlvaraFiles] = useState<Partial<Record<AlvaraTipo, File[]>>>({});
+  const [cnpjDocs, setCnpjDocs] = useState<File[]>([]);
+  const [iptuFiles, setIptuFiles] = useState<File[]>([]);
   const [socioDocs, setSocioDocs] = useState<File[]>([]);
   // solicitações diversas
   const [empresaSol, setEmpresaSol] = useState("");
@@ -319,13 +296,13 @@ export function IntakeForm({ token, clientName }: { token: string; clientName: s
     topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
-  const sociosPayload = (list: SocioState[]) => list.map(({ file: _file, ...rest }) => rest);
+  const sociosPayload = (list: SocioState[]) => list.map(({ files: _files, ...rest }) => rest);
 
   function buildPayload(): unknown {
     if (kind === "ABERTURA") return { kind, empresa, socios: sociosPayload(abSocios), observacoes };
     if (kind === "RENOVACAO_ALVARA") return { kind, cnpj, alvaras, observacoes };
     if (kind === "SOLICITACAO") return { kind, empresa: empresaSol, descricao, observacoes };
-    if (kind === "BAIXA") return { kind, mei, cnpj, socios: baixaSocios.map(({ file: _file, ...rest }) => rest), observacoes };
+    if (kind === "BAIXA") return { kind, mei, cnpj, socios: baixaSocios.map(({ files: _files, ...rest }) => rest), observacoes };
     if (kind === "ALTERACAO") {
       const has = (t: AlteracaoTipo) => tipos.includes(t);
       return {
@@ -349,47 +326,42 @@ export function IntakeForm({ token, clientName }: { token: string; clientName: s
   function collectFiles(): { jobs: FileJob[]; missing: string | null } {
     const jobs: FileJob[] = [];
     let missing: string | null = null;
-    const addSocios = (list: SocioState[], prefix: string) =>
-      list.forEach((s, i) => {
-        if (!s.file) missing = missing ?? `Anexe o RG ou a CNH do sócio ${i + 1}${s.nome ? ` (${s.nome})` : ""}.`;
-        else jobs.push({ key: `${prefix}-${i}`, slot: "socio", label: `RG ou CNH — ${s.nome || `sócio ${i + 1}`}`, file: s.file });
-      });
-    const addIptu = () => {
-      if (!iptuFile) missing = missing ?? "Anexe o arquivo do IPTU.";
-      else jobs.push({ key: "iptu", slot: "iptu", label: "IPTU", file: iptuFile });
+    /** Cada arquivo do campo vira um envio; com mais de um, o rótulo ganha número (1), (2)... */
+    const addAll = (files: File[], key: string, slot: FileJob["slot"], label: string, missingMsg: string | null) => {
+      if (files.length === 0) {
+        if (missingMsg) missing = missing ?? missingMsg;
+        return;
+      }
+      files.forEach((file, i) => jobs.push({ key: `${key}-${i}`, slot, label: files.length > 1 ? `${label} (${i + 1})` : label, file }));
     };
+    const addSocios = (list: SocioState[], prefix: string) =>
+      list.forEach((s, i) => addAll(s.files, `${prefix}-${i}`, "socio", `RG ou CNH — ${s.nome || `sócio ${i + 1}`}`, `Anexe o RG ou a CNH do sócio ${i + 1}${s.nome ? ` (${s.nome})` : ""}.`));
+    const addIptu = () => addAll(iptuFiles, "iptu", "iptu", "IPTU", "Anexe o arquivo do IPTU.");
+    const addContrato = () => addAll(contratos, "contrato", "contrato", "Contrato social", "Anexe o contrato social da empresa.");
     if (kind === "ABERTURA") {
       addIptu();
       addSocios(abSocios, "ab");
     }
     if (kind === "ALTERACAO") {
-      if (!contrato) missing = "Anexe o contrato social da empresa.";
-      else jobs.push({ key: "contrato", slot: "contrato", label: "Contrato social", file: contrato });
+      addContrato();
       if (tipos.includes("ENDERECO")) addIptu();
       if (tipos.includes("QUADRO_SOCIETARIO")) addSocios(altSocios, "alt");
     }
     if (kind === "RENOVACAO_ALVARA") {
       for (const a of alvaras) {
-        const f = alvaraFiles[a];
-        if (!f) missing = missing ?? `Anexe o último ${ALVARA_TIPO_LABELS[a].toLowerCase()}.`;
-        else jobs.push({ key: `alvara-${a}`, slot: "alvara", label: `Último ${ALVARA_TIPO_LABELS[a].toLowerCase()}`, file: f });
+        const nome = `último ${ALVARA_TIPO_LABELS[a].toLowerCase()}`;
+        addAll(alvaraFiles[a] ?? [], `alvara-${a}`, "alvara", `Último ${ALVARA_TIPO_LABELS[a].toLowerCase()}`, `Anexe o ${nome}.`);
       }
-      if (!contrato) missing = missing ?? "Anexe o contrato social da empresa.";
-      else jobs.push({ key: "contrato", slot: "contrato", label: "Contrato social", file: contrato });
-      if (socioDocs.length === 0) missing = missing ?? "Anexe o documento dos sócios.";
-      socioDocs.forEach((f, i) => jobs.push({ key: `rsocio-${i}`, slot: "socio", label: `Documento dos sócios (${i + 1})`, file: f }));
-      if (!cnpjDoc) missing = missing ?? "Anexe o CNPJ da empresa.";
-      else jobs.push({ key: "cnpjdoc", slot: "cnpj", label: "CNPJ", file: cnpjDoc });
+      addContrato();
+      addAll(socioDocs, "rsocio", "socio", "Documento dos sócios", "Anexe o documento dos sócios.");
+      addAll(cnpjDocs, "cnpjdoc", "cnpj", "CNPJ", "Anexe o CNPJ da empresa.");
     }
     if (kind === "SOLICITACAO") docsEmpresa.forEach((f, i) => jobs.push({ key: `sol-${i}`, slot: "outros", label: `Documento da empresa — ${f.name}`.slice(0, 120), file: f }));
     if (kind === "BAIXA") {
-      if (!contrato) missing = "Anexe o contrato social da empresa.";
-      else jobs.push({ key: "contrato", slot: "contrato", label: "Contrato social", file: contrato });
-      baixaSocios.forEach((s, i) => {
-        if (!s.file) missing = missing ?? `Anexe o documento do sócio ${i + 1}${s.nome ? ` (${s.nome})` : ""}.`;
-        else jobs.push({ key: `baixa-${i}`, slot: "socio", label: `Documento — ${s.nome || `sócio ${i + 1}`}`, file: s.file });
-      });
+      addContrato();
+      baixaSocios.forEach((s, i) => addAll(s.files, `baixa-${i}`, "socio", `Documento — ${s.nome || `sócio ${i + 1}`}`, `Anexe o documento do sócio ${i + 1}${s.nome ? ` (${s.nome})` : ""}.`));
     }
+    if (!missing && jobs.length > MAX_INTAKE_FILES) missing = `Você anexou ${jobs.length} arquivos; o máximo por pedido é ${MAX_INTAKE_FILES}. Remova alguns ou junte vários em um único PDF.`;
     return { jobs, missing };
   }
 
@@ -505,7 +477,7 @@ export function IntakeForm({ token, clientName }: { token: string; clientName: s
                 <Input value={empresa.metragem} onChange={(e) => setEmp({ metragem: e.target.value })} placeholder="Ex.: 40 m²" />
               </Field>
             </div>
-            <FilePicker label="IPTU do imóvel (anexar)" file={iptuFile} onChange={setIptuFile} />
+            <MultiFilePicker label="IPTU do imóvel (anexar)" files={iptuFiles} onChange={setIptuFiles} />
             <Field label="Endereço completo">
               <Input value={empresa.endereco} onChange={(e) => setEmp({ endereco: e.target.value })} placeholder="Rua, número, sala, bairro, cidade/UF, CEP" />
             </Field>
@@ -577,7 +549,7 @@ export function IntakeForm({ token, clientName }: { token: string; clientName: s
               </Select>
             </Field>
           )}
-          {(kind === "ALTERACAO" || kind === "BAIXA") && <FilePicker label="Contrato social (anexar)" file={contrato} onChange={setContrato} />}
+          {(kind === "ALTERACAO" || kind === "BAIXA") && <MultiFilePicker label="Contrato social (anexar)" files={contratos} onChange={setContratos} />}
         </Card>
       )}
 
@@ -613,11 +585,11 @@ export function IntakeForm({ token, clientName }: { token: string; clientName: s
           {alvaras.length > 0 && (
             <Card title="Documentos para a renovação">
               {alvaras.map((a) => (
-                <FilePicker key={a} label={`Último ${ALVARA_TIPO_LABELS[a].toLowerCase()} (anexar)`} file={alvaraFiles[a] ?? null} onChange={(f) => setAlvaraFiles((cur) => ({ ...cur, [a]: f }))} />
+                <MultiFilePicker key={a} label={`Último ${ALVARA_TIPO_LABELS[a].toLowerCase()} (anexar)`} files={alvaraFiles[a] ?? []} onChange={(f) => setAlvaraFiles((cur) => ({ ...cur, [a]: f }))} />
               ))}
-              <FilePicker label="Contrato social (anexar)" file={contrato} onChange={setContrato} />
+              <MultiFilePicker label="Contrato social (anexar)" files={contratos} onChange={setContratos} />
               <MultiFilePicker label="Documento dos sócios — RG ou CNH (anexar)" files={socioDocs} onChange={setSocioDocs} />
-              <FilePicker label="CNPJ — cartão ou comprovante de inscrição (anexar)" file={cnpjDoc} onChange={setCnpjDoc} />
+              <MultiFilePicker label="CNPJ — cartão ou comprovante de inscrição (anexar)" files={cnpjDocs} onChange={setCnpjDocs} />
             </Card>
           )}
         </>
@@ -659,7 +631,7 @@ export function IntakeForm({ token, clientName }: { token: string; clientName: s
                   <Input value={end.area} onChange={(e) => setEnd({ ...end, area: e.target.value })} placeholder="Ex.: 40 m²" />
                 </Field>
               </div>
-              <FilePicker label="IPTU do imóvel (anexar)" file={iptuFile} onChange={setIptuFile} />
+              <MultiFilePicker label="IPTU do imóvel (anexar)" files={iptuFiles} onChange={setIptuFiles} />
               <Field label="Endereço completo">
                 <Input value={end.endereco} onChange={(e) => setEnd({ ...end, endereco: e.target.value })} placeholder="Rua, número, sala, bairro, cidade/UF, CEP" />
               </Field>
