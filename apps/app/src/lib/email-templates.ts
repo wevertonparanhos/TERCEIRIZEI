@@ -177,7 +177,7 @@ export function intakeReceivedEmail(params: {
   const intro =
     params.audience === "staff"
       ? `<p>Um cliente de <b>${client}</b> preencheu o formulário de <b>${escHtml(params.kindLabel)}</b>. A tarefa <b>#${params.processNumber}</b> — ${escHtml(params.taskTitle)} — já foi criada.</p>`
-      : `<p>O formulário de <b>${escHtml(params.kindLabel)}</b> do seu cliente foi recebido pela Terceirizei e já está na nossa fila de trabalho. Abaixo, os dados enviados.</p>`;
+      : `<p>Um cliente seu preencheu o formulário de <b>${escHtml(params.kindLabel)}</b> e o pedido já está na nossa fila de trabalho. Abaixo, tudo o que ele informou — <b>confira se está correto</b>. Se houver algo a corrigir (CNAE, objeto social, endereço…), avise a nossa equipe pelo WhatsApp.</p>`;
   const files = params.files.length
     ? `<p style="margin:16px 0 4px;color:#1B2558;font-weight:700;">Arquivos anexados</p><ul style="margin:0;padding-left:18px;font-size:13px;">${params.files.map((f) => `<li>${escHtml(f)}</li>`).join("")}</ul>`
     : "";
@@ -186,6 +186,6 @@ export function intakeReceivedEmail(params: {
     html:
       params.audience === "staff"
         ? layout(title, title, `${intro}${params.summaryHtml}${files}`, `${APP_URL}/processos/${params.processId}`, "Abrir tarefa")
-        : layout(title, title, `${intro}${params.summaryHtml}${files}`),
+        : layout(title, title, `${intro}${params.summaryHtml}${files}`, `${APP_URL}/portal/formulario`, "Ver no portal"),
   };
 }
