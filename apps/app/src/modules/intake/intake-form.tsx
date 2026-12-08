@@ -609,7 +609,7 @@ export function IntakeForm({ token, clientName }: { token: string; clientName: s
               {busy ? progress ?? "Enviando…" : submission ? "Enviar de novo os arquivos que faltam" : "Enviar formulário"}
             </Button>
             <p className="text-center text-xs text-muted-soft">
-              Os dados enviados são usados somente para atender a este pedido.
+              Os dados enviados são protegidos pela Lei Geral de Proteção de Dados (LGPD, Lei nº 13.709/2018) e usados somente para atender a este pedido.
             </p>
           </div>
         </>
