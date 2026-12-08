@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@terceirizei/db";
 import { getCurrentUser } from "@/lib/rbac";
+import { loadNewClientRequests } from "@/modules/intake/new-requests";
+import { NewRequestsList } from "@/modules/intake/new-requests-list";
 import { ENTITY_TYPE_LABELS, ENTITY_TYPE_DOT, relativeTime, groupLogsByDay } from "@/modules/activity/format";
 
 export default async function AtividadesPage() {
@@ -8,6 +10,7 @@ export default async function AtividadesPage() {
   if (!user) return null;
   if (!["ADMIN", "GESTOR", "OPERACIONAL", "FINANCEIRO"].includes(user.role)) redirect("/dashboard");
 
+  const newRequests = await loadNewClientRequests(user);
   const logs = await prisma.auditLog.findMany({
     where: { tenantId: user.tenantId },
     include: { user: { select: { name: true } } },
@@ -23,6 +26,12 @@ export default async function AtividadesPage() {
     <div className="p-8">
       <h1 className="text-2xl font-bold text-ink">Atividades</h1>
       <p className="text-sm text-muted">O que aconteceu recentemente na conta — últimos {logs.length} eventos.</p>
+
+      {newRequests.count > 0 && (
+        <div className="mt-6 max-w-2xl">
+          <NewRequestsList requests={newRequests} />
+        </div>
+      )}
 
       {groups.length === 0 && <p className="mt-6 text-sm text-muted-soft">Nenhuma atividade registrada ainda.</p>}
 

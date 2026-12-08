@@ -6,6 +6,8 @@ import { loadReminderOverview } from "@/modules/reminders/data";
 import { completeReminder, snoozeReminder, snoozeStageAlert } from "@/modules/reminders/actions";
 import { RemindersList } from "@/modules/reminders/reminders-list";
 import { loadToday } from "@/modules/today/data";
+import { loadNewClientRequests } from "@/modules/intake/new-requests";
+import { NewRequestsList } from "@/modules/intake/new-requests-list";
 import { firstName, greetingFor, longDate, relativeDay, shortDate } from "@/modules/today/logic";
 import { ensureAutoRenewalTasks } from "@/modules/licenses/actions";
 import { sendDeadlineReminders } from "@/modules/notifications/actions";
@@ -58,6 +60,7 @@ function MoreLink({ href, children }: { href: string; children: React.ReactNode 
 export default async function HojePage() {
   const user = await getCurrentUser();
   if (!user) return null;
+  const newRequests = await loadNewClientRequests(user);
 
   const now = new Date();
 
@@ -143,6 +146,8 @@ export default async function HojePage() {
               <MoreLink href="/lembretes">{upcomingReminders > 0 ? `Lembretes (${upcomingReminders} agendados)` : "Todos os lembretes"}</MoreLink>
             )}
           </div>
+
+          <NewRequestsList requests={newRequests} />
 
           {usesReminders && (
             <RemindersList

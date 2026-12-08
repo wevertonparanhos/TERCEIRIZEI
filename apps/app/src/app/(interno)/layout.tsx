@@ -32,6 +32,7 @@ import { MobileBottomNav } from "@/components/mobile-bottom-nav";
 import { CreateMenu, type CreateAction } from "@/components/create-menu";
 import { searchCommand } from "@/modules/command/actions";
 import { loadReminderOverview } from "@/modules/reminders/data";
+import { loadNewClientRequests } from "@/modules/intake/new-requests";
 
 const ROLE_LABELS: Record<string, string> = {
   ADMIN: "Administrador",
@@ -100,6 +101,9 @@ export default async function InternoLayout({ children }: { children: React.Reac
   if (!user) redirect("/login");
   if (user.role === "CLIENTE") redirect("/");
 
+  // Pedidos novos de clientes (formulário/portal) ainda não iniciados: selo na Área de Trabalho e no sino.
+  const newRequests = await loadNewClientRequests(user);
+
   // Pedidos de clientes esperando revisão (selo no menu).
   const pendingRequests = ["ADMIN", "GESTOR", "OPERACIONAL"].includes(user.role)
     ? await prisma.portalRequest.count({ where: { tenantId: user.tenantId, status: "PENDENTE" } })
@@ -118,7 +122,14 @@ export default async function InternoLayout({ children }: { children: React.Reac
         href: item.href,
         label: item.label,
         icon: <item.icon className="h-4 w-4" />,
-        badge: item.href === "/pedidos" ? pendingRequests : item.href === "/lembretes" ? reminderAttention : undefined,
+        badge:
+          item.href === "/pedidos"
+            ? pendingRequests
+            : item.href === "/lembretes"
+              ? reminderAttention
+              : item.href === "/processos"
+                ? newRequests.count
+                : undefined,
       })),
   })).filter((group) => group.items.length > 0);
 
@@ -136,6 +147,8 @@ export default async function InternoLayout({ children }: { children: React.Reac
   const unreadMentions = await prisma.processCommentMention.count({
     where: { mentionedUserId: user.id, readAt: null, comment: { process: { tenantId: user.tenantId } } },
   });
+  // O sino soma as menções não lidas e os pedidos novos de clientes ainda não iniciados.
+  const bellCount = unreadMentions + newRequests.count;
 
   return (
     <div className="flex min-h-screen bg-bg">
@@ -186,13 +199,13 @@ export default async function InternoLayout({ children }: { children: React.Reac
           <Link
             href="/atividades"
             title="Notificações"
-            aria-label={`Notificações (${unreadMentions} não lidas)`}
+            aria-label={`Notificações (${bellCount} não lidas)`}
             className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-alt hover:text-ink"
           >
             <Bell className="h-[18px] w-[18px]" />
-            {unreadMentions > 0 && (
+            {bellCount > 0 && (
               <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
-                {unreadMentions > 9 ? "9+" : unreadMentions}
+                {bellCount > 9 ? "9+" : bellCount}
               </span>
             )}
           </Link>
