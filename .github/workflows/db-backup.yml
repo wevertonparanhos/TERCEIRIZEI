@@ -46,5 +46,6 @@ jobs:
           git config user.email "backup-bot@users.noreply.github.com"
           git add dumps
           git diff --cached --quiet && echo "Nada novo para commitar." && exit 0
-          git commit -m "Backup automático $(date -u +%Y-%m-%d)"
+          # [skip ci]: a Vercel não tenta publicar esta branch (ela só tem dumps, sem o app, e o build falharia).
+          git commit -m "Backup automático $(date -u +%Y-%m-%d) [skip ci]"
           git push origin db-backups
