@@ -6,7 +6,15 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { submitIntakeForm, uploadIntakeFile, finalizeIntake } from "@/modules/intake/actions";
+import Link from "next/link";
+import {
+  submitIntakeForm,
+  uploadIntakeFile,
+  finalizeIntake,
+  portalSubmitIntake,
+  portalUploadIntakeFile,
+  portalFinalizeIntake,
+} from "@/modules/intake/actions";
 import {
   ALVARA_TIPOS,
   ALVARA_TIPO_LABELS,
@@ -249,9 +257,11 @@ function SociosBaixaBlock({ socios, setSocios }: { socios: SocioBaixaState[]; se
   );
 }
 
-export function IntakeForm({ token, clientName }: { token: string; clientName: string }) {
+/** Dois usos: o link público (`token`, o cliente escolhe o tipo na própria tela) e o portal do cliente logado
+ * (`portal`: o serviço já foi escolhido em cima, o tipo é fixo e os envios usam o login em vez do token). */
+export function IntakeForm({ token, clientName, portal }: { token?: string; clientName: string; portal?: { serviceName: string; kind: IntakeKind } }) {
   const topRef = useRef<HTMLDivElement>(null);
-  const [kind, setKind] = useState<IntakeKind | null>(null);
+  const [kind, setKind] = useState<IntakeKind | null>(portal?.kind ?? null);
 
   // abertura
   const [empresa, setEmpresa] = useState(emptyEmpresa);
@@ -380,7 +390,7 @@ export function IntakeForm({ token, clientName }: { token: string; clientName: s
       let current = submission;
       if (!current) {
         setProgress("Enviando os dados…");
-        const res = await submitIntakeForm(token, buildPayload(), trap);
+        const res = portal ? await portalSubmitIntake(portal.serviceName, buildPayload()) : await submitIntakeForm(token ?? "", buildPayload(), trap);
         if (!res.ok) return fail(res.error);
         current = { id: res.submissionId, protocol: res.protocol };
         setSubmission(current);
@@ -396,7 +406,7 @@ export function IntakeForm({ token, clientName }: { token: string; clientName: s
         fd.set("file", job.file);
         fd.set("slot", job.slot);
         fd.set("label", job.label);
-        const up = await uploadIntakeFile(token, current.id, fd);
+        const up = portal ? await portalUploadIntakeFile(portal.serviceName, current.id, fd) : await uploadIntakeFile(token ?? "", current.id, fd);
         if (!up.ok) {
           setUploaded(sent);
           return fail(`Seus dados já foram recebidos, mas um arquivo não subiu: ${up.error} Corrija e toque em "Enviar" de novo — só o que faltou será reenviado.`);
@@ -406,7 +416,7 @@ export function IntakeForm({ token, clientName }: { token: string; clientName: s
       setUploaded(sent);
 
       setProgress("Finalizando…");
-      const fin = await finalizeIntake(token, current.id);
+      const fin = portal ? await portalFinalizeIntake(portal.serviceName, current.id) : await finalizeIntake(token ?? "", current.id);
       if (!fin.ok) return fail(fin.error);
       setDone({ protocol: current.protocol });
       topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -422,11 +432,18 @@ export function IntakeForm({ token, clientName }: { token: string; clientName: s
     return (
       <div ref={topRef} className="rounded-2xl border border-border/70 bg-surface p-8 text-center shadow-sm">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-2xl text-emerald-700">✓</div>
-        <h2 className="mt-4 text-xl font-bold text-ink">Formulário enviado!</h2>
+        <h2 className="mt-4 text-xl font-bold text-ink">{portal ? "Pedido enviado!" : "Formulário enviado!"}</h2>
         <p className="mt-2 text-sm text-muted">
-          Recebemos os seus dados e eles já foram encaminhados para {clientName}. Se precisarmos de algo mais, entraremos em contato.
+          {portal
+            ? "Recebemos o seu pedido e nossa equipe já foi avisada. Você acompanha o andamento em Minhas Tarefas. Se precisarmos de algo mais, entraremos em contato."
+            : `Recebemos os seus dados e eles já foram encaminhados para ${clientName}. Se precisarmos de algo mais, entraremos em contato.`}
         </p>
         {done.protocol > 0 && <p className="mt-4 text-sm text-ink">Número do pedido: <b>#{done.protocol}</b></p>}
+        {portal && (
+          <Link href="/portal/processos" className="mt-5 inline-block text-sm font-medium text-accent hover:underline">
+            Ver minhas tarefas
+          </Link>
+        )}
       </div>
     );
   }
@@ -443,6 +460,7 @@ export function IntakeForm({ token, clientName }: { token: string; clientName: s
         </div>
       )}
 
+      {!portal && (
       <Card title="O que você precisa?">
         <div className="grid gap-3 sm:grid-cols-3">
           {INTAKE_KINDS.map((k) => (
@@ -465,6 +483,7 @@ export function IntakeForm({ token, clientName }: { token: string; clientName: s
           ))}
         </div>
       </Card>
+      )}
 
       {kind === "ABERTURA" && (
         <>

@@ -1160,7 +1160,7 @@ model ClientPortalSettings {
   accentColor    String   @default("#14528D") @map("accent_color")
   allowRequests  Boolean  @default(true) @map("allow_requests")
   /// pedidos do cliente passam pela caixa de revisao (false = viram tarefa na hora)
-  reviewRequests Boolean  @default(true) @map("review_requests")
+  reviewRequests Boolean  @default(false) @map("review_requests")
   allowApprovals Boolean  @default(true) @map("allow_approvals")
   /// link publico do formulario (Abertura/Alteracao/Baixa) ligado; o token e a parte secreta do link
   intakeEnabled  Boolean  @default(false) @map("intake_enabled")

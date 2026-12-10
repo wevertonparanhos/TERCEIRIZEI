@@ -331,12 +331,12 @@ export function summarizeIntake(data: IntakeInput): IntakeSummary {
 }
 
 /** Texto simples para as observações da tarefa. */
-export function summaryToNotes(summary: IntakeSummary): string {
+export function summaryToNotes(summary: IntakeSummary, origin = "pelo formulário público"): string {
   const blocks = summary.sections.map((s) => {
     const lines = s.rows.map(([label, value]) => (label ? `• ${label}: ${value}` : value));
     return `${s.heading.toUpperCase()}\n${lines.join("\n")}`;
   });
-  return [`Preenchido pelo formulário público (${summary.subtitle}).`, ...blocks].join("\n\n");
+  return [`Preenchido ${origin} (${summary.subtitle}).`, ...blocks].join("\n\n");
 }
 
 const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/\n/g, "<br>");

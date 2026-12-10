@@ -1,8 +1,6 @@
 import { prisma } from "@terceirizei/db";
 import { getCurrentUser } from "@/lib/rbac";
-import { ClientProcessForm } from "@/modules/processes/client-process-form";
-import { clientSubmitRequest } from "@/modules/processes/actions";
-import { clientUploadDocument, clientUploadRequestAttachment } from "@/modules/documents/actions";
+import { PortalNewRequest } from "@/modules/intake/portal-new-request";
 
 export default async function PortalNovaDemandaPage() {
   const user = await getCurrentUser();
@@ -20,40 +18,15 @@ export default async function PortalNovaDemandaPage() {
     );
   }
 
-  const entryWorkspace = await prisma.workspace.findFirst({ where: { tenantId: user.tenantId, archivedAt: null }, orderBy: { position: "asc" }, select: { id: true } });
-
-  const [questions, companies, serviceTypes] = await Promise.all([
-    prisma.clientPortalQuestion.findMany({
-      where: { clientId: user.clientId, tenantId: user.tenantId },
-      orderBy: { position: "asc" },
-      select: { id: true, label: true, kind: true, required: true },
-    }),
-    prisma.company.findMany({ where: { clientId: user.clientId }, select: { id: true, razaoSocial: true } }),
-    prisma.serviceType.findMany({
-      // O cliente escolhe entre os tipos da primeira área de trabalho (a de entrada dos pedidos do portal).
-      where: { tenantId: user.tenantId, active: true, workspaceId: entryWorkspace?.id ?? "" },
-      select: { id: true, name: true, defaultDeadlineDays: true, defaultPriority: true },
-      orderBy: { name: "asc" },
-    }),
-  ]);
+  const client = await prisma.client.findFirst({ where: { id: user.clientId, tenantId: user.tenantId }, select: { name: true } });
 
   return (
-    <div className="mx-auto max-w-2xl p-4 sm:p-8">
+    <div className="mx-auto max-w-3xl p-4 sm:p-8">
       <h1 className="text-2xl font-bold text-ink">Nova Demanda</h1>
-      <p className="mt-1 text-sm text-muted">
-        Conte pra gente o que você precisa — nossa equipe vai analisar e entrar em contato.
-      </p>
+      <p className="mt-1 text-sm text-muted">Escolha o serviço e preencha os dados — nossa equipe recebe o pedido na hora e entra em contato se precisar de algo.</p>
 
-      <div className="mt-6 rounded-2xl border border-border/70 bg-surface shadow-sm p-6">
-        <ClientProcessForm
-          companies={companies}
-          serviceTypes={serviceTypes}
-          onSubmit={clientSubmitRequest}
-          uploadRequestAttachment={clientUploadRequestAttachment}
-          questions={questions.map((q) => ({ id: q.id, label: q.label, kind: q.kind === "TEXTO" ? "TEXTO" : "TEXTO_LONGO", required: q.required }))}
-          clientId={user.clientId}
-          uploadDocument={clientUploadDocument}
-        />
+      <div className="mt-6">
+        <PortalNewRequest clientName={client?.name ?? "a equipe"} />
       </div>
     </div>
   );

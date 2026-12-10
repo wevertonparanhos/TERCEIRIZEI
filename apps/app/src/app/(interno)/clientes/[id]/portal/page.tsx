@@ -127,7 +127,7 @@ export default async function ClientePortalConfigPage({ params }: { params: { id
             welcomeMessage: settings?.welcomeMessage ?? "",
             accentColor: settings?.accentColor ?? DEFAULT_ACCENT,
             allowRequests: settings?.allowRequests ?? true,
-            reviewRequests: settings?.reviewRequests ?? true,
+            reviewRequests: settings?.reviewRequests ?? false,
             allowApprovals: settings?.allowApprovals ?? true,
           }}
         />

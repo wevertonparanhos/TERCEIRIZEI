@@ -7,6 +7,7 @@ import { getCurrentUser, type CurrentUser } from "@/lib/rbac";
 import { sendEmail } from "@/lib/email";
 import { intakeReceivedEmail } from "@/lib/email-templates";
 import { resolveLink, LINK_OFF } from "@/modules/intake/link";
+import { findPortalService } from "@/modules/intake/portal-services";
 import { nextProcessNumber, saveServiceTypeTags } from "@/modules/processes/process-helpers";
 import { storeNewDocument } from "@/modules/documents/upload";
 import { ALLOWED_MIME_TYPES } from "@/lib/validations/document-upload";
@@ -21,6 +22,7 @@ import {
   type AlteracaoTipo,
   type AlvaraTipo,
   type IntakeInput,
+  type IntakeKind,
 } from "@/modules/intake/schema";
 
 // A conexão do Prisma bypassa RLS — tenant_id/client_id explícitos em todo where/data são a fronteira real.
@@ -94,15 +96,36 @@ async function pickServiceTypes(tenantId: string, workspaceId: string, names: st
   return ids;
 }
 
-/** Passo 1: confere tudo, cria a tarefa e devolve o protocolo. Os arquivos sobem depois, um por chamada. */
+/** De quem é o envio: o cliente (e o tenant) vêm do link público ou do login do portal, nunca do formulário. */
+type Ctx = {
+  tenantId: string;
+  clientId: string;
+  clientName: string;
+  clientEmail: string | null;
+  /** portal: usuário logado do cliente (quem anexa e quem "move" a tarefa); link público: não informado */
+  userId?: string;
+  /** portal: tipo de serviço escolhido pelo cliente; vira a etiqueta principal e o início do título */
+  serviceName?: string;
+};
+
+const ctxFromLink = (link: NonNullable<Awaited<ReturnType<typeof resolveLink>>>): Ctx => ({
+  tenantId: link.tenantId,
+  clientId: link.clientId,
+  clientName: link.client.name,
+  clientEmail: link.client.email,
+});
+
+/** Passo 1 (link público): confere tudo, cria a tarefa e devolve o protocolo. Os arquivos sobem depois, um por chamada. */
 export async function submitIntakeForm(token: string, raw: unknown, honeypot?: string): Promise<Result<{ submissionId: string; protocol: number }>> {
+  // campo-isca: robô preenche, pessoa não vê. Finge sucesso e não cria nada.
+  if (honeypot && honeypot.trim()) return { ok: true, submissionId: "00000000-0000-0000-0000-000000000000", protocol: 0 };
+  const link = await resolveLink(token);
+  if (!link) return { ok: false, error: LINK_OFF };
+  return createIntake(ctxFromLink(link), raw);
+}
+
+async function createIntake(link: Ctx, raw: unknown): Promise<Result<{ submissionId: string; protocol: number }>> {
   try {
-    // campo-isca: robô preenche, pessoa não vê. Finge sucesso e não cria nada.
-    if (honeypot && honeypot.trim()) return { ok: true, submissionId: "00000000-0000-0000-0000-000000000000", protocol: 0 };
-
-    const link = await resolveLink(token);
-    if (!link) return { ok: false, error: LINK_OFF };
-
     const parsed = parseIntake(raw);
     if (!parsed.success) return { ok: false, error: parsed.error };
     const data: IntakeInput = parsed.data;
@@ -118,11 +141,15 @@ export async function submitIntakeForm(token: string, raw: unknown, honeypot?: s
       (await prisma.kanbanStage.findFirst({ where: { workspaceId: workspace.id }, orderBy: { position: "asc" } }));
     if (!firstStage) return { ok: false, error: "Não foi possível registrar agora. Tente novamente mais tarde." };
 
-    const tagNames =
+    const detailTags =
       data.kind === "ALTERACAO" ? data.tipos.map((t) => ALTERACAO_TAG[t]) : data.kind === "RENOVACAO_ALVARA" ? data.alvaras.map((a) => ALVARA_TAG[a]) : [KIND_TAG[data.kind]];
+    // No portal o cliente escolheu o serviço: ele é a etiqueta principal (a tarefa usa a primeira); no link público vale o que foi preenchido.
+    const tagNames = link.serviceName ? [link.serviceName, ...(data.kind === "ALTERACAO" || data.kind === "RENOVACAO_ALVARA" ? detailTags : [])] : detailTags;
     const serviceTypeIds = await pickServiceTypes(link.tenantId, workspace.id, tagNames);
 
     const summary = summarizeIntake(data);
+    // título no portal: "<serviço escolhido> - <resto do título>" (ex.: "ABERTURA MEI - EMPRESA X")
+    const title = link.serviceName ? `${link.serviceName} - ${summary.title.split(" - ").slice(1).join(" - ")}` : summary.title;
     const number = await nextProcessNumber(link.tenantId);
     const process = await prisma.process.create({
       data: {
@@ -132,13 +159,13 @@ export async function submitIntakeForm(token: string, raw: unknown, honeypot?: s
         clientId: link.clientId,
         serviceTypeId: serviceTypeIds[0],
         stageId: firstStage.id,
-        description: summary.title,
+        description: title,
         priority: "MEDIA",
-        notes: summaryToNotes(summary),
+        notes: summaryToNotes(summary, link.userId ? "pelo portal do cliente" : undefined),
         requestedByClient: true,
       },
     });
-    await prisma.processStage.create({ data: { processId: process.id, fromStageId: null, toStageId: firstStage.id, userId: null } });
+    await prisma.processStage.create({ data: { processId: process.id, fromStageId: null, toStageId: firstStage.id, userId: link.userId ?? null } });
     await saveServiceTypeTags(process.id, serviceTypeIds);
 
     const submission = await prisma.intakeSubmission.create({
@@ -162,12 +189,15 @@ async function pickUploaderId(tenantId: string, clientId: string): Promise<strin
   return admin?.id ?? null;
 }
 
-/** Passo 2: um arquivo por chamada (RG/CNH ou contrato social), anexado à tarefa criada no passo 1. */
+/** Passo 2 (link público): um arquivo por chamada (RG/CNH ou contrato social), anexado à tarefa criada no passo 1. */
 export async function uploadIntakeFile(token: string, submissionId: string, formData: FormData): Promise<Result> {
-  try {
-    const link = await resolveLink(token);
-    if (!link) return { ok: false, error: LINK_OFF };
+  const link = await resolveLink(token);
+  if (!link) return { ok: false, error: LINK_OFF };
+  return storeIntakeFile(ctxFromLink(link), submissionId, formData);
+}
 
+async function storeIntakeFile(link: Ctx, submissionId: string, formData: FormData): Promise<Result> {
+  try {
     const submission = await prisma.intakeSubmission.findFirst({ where: { id: submissionId, clientId: link.clientId, tenantId: link.tenantId } });
     if (!submission || !submission.processId) return { ok: false, error: "Envio não encontrado." };
     if (submission.finalizedAt) return { ok: false, error: "Este envio já foi concluído." };
@@ -184,7 +214,7 @@ export async function uploadIntakeFile(token: string, submissionId: string, form
     const category =
       slot === "contrato" ? "DOCUMENTOS_SOCIETARIOS" : slot === "alvara" ? "CERTIDOES" : slot === "cnpj" || slot === "iptu" ? "DOCUMENTACAO_CADASTRAL" : slot === "outros" ? "OUTROS" : "DOCUMENTOS_PESSOAIS";
 
-    const uploaderId = await pickUploaderId(link.tenantId, link.clientId);
+    const uploaderId = link.userId ?? (await pickUploaderId(link.tenantId, link.clientId));
     if (!uploaderId) return { ok: false, error: "Não foi possível anexar agora. Tente novamente mais tarde." };
 
     await storeNewDocument({ tenantId: link.tenantId, clientId: link.clientId, processId: submission.processId, uploaderId, file, name: label, category });
@@ -196,12 +226,15 @@ export async function uploadIntakeFile(token: string, submissionId: string, form
   }
 }
 
-/** Passo 3: fecha o envio e avisa por e-mail a equipe e o cliente (cada falha de e-mail é só registrada). */
+/** Passo 3 (link público): fecha o envio e avisa por e-mail a equipe e o cliente (cada falha de e-mail é só registrada). */
 export async function finalizeIntake(token: string, submissionId: string): Promise<Result<{ emailed: boolean }>> {
-  try {
-    const link = await resolveLink(token);
-    if (!link) return { ok: false, error: LINK_OFF };
+  const link = await resolveLink(token);
+  if (!link) return { ok: false, error: LINK_OFF };
+  return closeIntake(ctxFromLink(link), submissionId);
+}
 
+async function closeIntake(link: Ctx, submissionId: string): Promise<Result<{ emailed: boolean }>> {
+  try {
     const submission = await prisma.intakeSubmission.findFirst({ where: { id: submissionId, clientId: link.clientId, tenantId: link.tenantId } });
     if (!submission || !submission.processId) return { ok: false, error: "Envio não encontrado." };
     if (submission.finalizedAt) return { ok: true, emailed: true };
@@ -224,7 +257,7 @@ export async function finalizeIntake(token: string, submissionId: string): Promi
     if (!process) return { ok: true, emailed: false };
 
     const base = {
-      clientName: link.client.name,
+      clientName: link.clientName,
       kindLabel: INTAKE_KIND_LABELS[data.kind],
       taskTitle: summary.title,
       processId: process.id,
@@ -235,7 +268,7 @@ export async function finalizeIntake(token: string, submissionId: string): Promi
 
     const clean = (list: (string | null | undefined)[]) => Array.from(new Set(list.map((e) => (e ?? "").trim().toLowerCase()).filter((e) => e.includes("@"))));
     const staffTo = clean(staff.map((u) => u.email));
-    const clientTo = clean([link.client.email, ...portalUsers.map((u) => u.email)]).filter((e) => !staffTo.includes(e));
+    const clientTo = clean([link.clientEmail, ...portalUsers.map((u) => u.email)]).filter((e) => !staffTo.includes(e));
 
     const staffMail = intakeReceivedEmail({ audience: "staff", ...base });
     const clientMail = intakeReceivedEmail({ audience: "client", ...base });
@@ -248,4 +281,46 @@ export async function finalizeIntake(token: string, submissionId: string): Promi
     console.error("[intake] falha ao concluir o envio:", err);
     return { ok: false, error: "O formulário foi registrado, mas houve um problema ao concluir. A equipe já pode ver a tarefa." };
   }
+}
+
+// ---------- portal: o cliente logado usa o mesmo formulário, escolhendo o serviço ----------
+
+async function portalCtx(serviceName: string): Promise<{ ok: true; ctx: Ctx; kind: IntakeKind } | { ok: false; error: string }> {
+  const user = await getCurrentUser();
+  if (!user || user.role !== "CLIENTE" || !user.clientId) return { ok: false, error: "Acesso negado." };
+  const service = findPortalService(serviceName);
+  if (!service) return { ok: false, error: "Escolha um dos serviços da lista." };
+  const settings = await prisma.clientPortalSettings.findUnique({ where: { clientId: user.clientId }, select: { allowRequests: true } });
+  if (settings && !settings.allowRequests) return { ok: false, error: "Seu portal não permite abrir novas demandas. Fale com a Terceirizei pelo chat." };
+  const client = await prisma.client.findFirst({ where: { id: user.clientId, tenantId: user.tenantId }, select: { name: true, email: true } });
+  if (!client) return { ok: false, error: "Cliente não encontrado." };
+  return {
+    ok: true,
+    kind: service.kind,
+    ctx: { tenantId: user.tenantId, clientId: user.clientId, clientName: client.name, clientEmail: client.email, userId: user.id, serviceName: service.name },
+  };
+}
+
+/** Portal, passo 1: cria a tarefa direto em "Não Iniciadas" (sem caixa de revisão). */
+export async function portalSubmitIntake(serviceName: string, raw: unknown): Promise<Result<{ submissionId: string; protocol: number }>> {
+  const c = await portalCtx(serviceName);
+  if (!c.ok) return c;
+  if (!raw || typeof raw !== "object" || (raw as { kind?: unknown }).kind !== c.kind) return { ok: false, error: "O formulário não corresponde ao serviço escolhido. Escolha o serviço de novo." };
+  return createIntake(c.ctx, raw);
+}
+
+/** Portal, passo 2: um arquivo por chamada. */
+export async function portalUploadIntakeFile(serviceName: string, submissionId: string, formData: FormData): Promise<Result> {
+  const c = await portalCtx(serviceName);
+  if (!c.ok) return c;
+  return storeIntakeFile(c.ctx, submissionId, formData);
+}
+
+/** Portal, passo 3: fecha o envio e avisa a equipe por e-mail. */
+export async function portalFinalizeIntake(serviceName: string, submissionId: string): Promise<Result<{ emailed: boolean }>> {
+  const c = await portalCtx(serviceName);
+  if (!c.ok) return c;
+  const result = await closeIntake(c.ctx, submissionId);
+  revalidatePath("/portal/processos");
+  return result;
 }
