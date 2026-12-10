@@ -155,6 +155,49 @@ export async function uploadNewVersion(documentId: string, formData: FormData) {
   await performNewVersion({ document, uploaderId: user.id, formData });
 }
 
+/**
+ * Equipe excluindo um documento (todas as versões e os arquivos do storage). Não pode ser desfeito.
+ * Solicitações, entregas e licenças que apontavam para ele ficam sem documento (não são apagadas).
+ */
+export async function deleteDocument(documentId: string) {
+  const user = await requireStaff();
+  const document = await prisma.document.findFirst({
+    where: { id: documentId, tenantId: user.tenantId },
+    include: { versions: { select: { storagePath: true } } },
+  });
+  if (!document) throw new Error("Documento não encontrado.");
+
+  await prisma.$transaction([
+    prisma.documentRequest.updateMany({ where: { documentId: document.id }, data: { documentId: null } }),
+    prisma.processDeliverable.updateMany({ where: { documentId: document.id }, data: { documentId: null } }),
+    prisma.licenseDocument.updateMany({ where: { documentId: document.id }, data: { documentId: null } }),
+    prisma.document.delete({ where: { id: document.id } }), // as versões saem junto (cascata)
+  ]);
+
+  // O registro já foi apagado; se o storage falhar sobra só um arquivo solto, sem acesso pelo sistema.
+  const paths = document.versions.map((v) => v.storagePath);
+  if (paths.length > 0) {
+    const { error } = await createSupabaseAdminClient().storage.from(BUCKET).remove(paths);
+    if (error) console.warn("[documents] arquivos não removidos do storage:", error.message);
+  }
+
+  await logAudit({
+    tenantId: user.tenantId,
+    userId: user.id,
+    action: "document.delete",
+    entityType: "document",
+    entityId: document.id,
+    description: `Documento "${document.name}" excluído.`,
+  });
+
+  if (document.processId) {
+    revalidatePath(`/processos/${document.processId}`);
+    revalidatePath(`/portal/processos/${document.processId}`);
+  }
+  revalidatePath(`/clientes/${document.clientId}`);
+  revalidatePath("/portal/documentos");
+}
+
 /** Cliente enviando documento pelo Portal — só pode agir sobre os próprios dados. */
 export async function clientUploadDocument(
   clientId: string,

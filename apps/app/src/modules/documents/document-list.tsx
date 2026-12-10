@@ -37,6 +37,7 @@ export function DocumentList({
   uploadNewVersion,
   requestApproval,
   respondApproval,
+  deleteDocument,
 }: {
   clientId: string;
   processId: string | null;
@@ -47,6 +48,8 @@ export function DocumentList({
   uploadNewVersion: (documentId: string, formData: FormData) => Promise<void>;
   requestApproval?: (documentId: string) => Promise<void>;
   respondApproval?: (documentId: string, approved: boolean, note: string) => Promise<void>;
+  /** só a equipe recebe esta ação: o cliente não exclui documentos pelo portal */
+  deleteDocument?: (documentId: string) => Promise<void>;
 }) {
   const router = useRouter();
   const [showForm, setShowForm] = useState(false);
@@ -99,6 +102,24 @@ export function DocumentList({
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível solicitar a aprovação.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDelete(doc: Doc) {
+    if (!deleteDocument) return;
+    const ok = window.confirm(
+      `Excluir o documento "${doc.name}"?\n\nIsso apaga o arquivo e todas as versões dele, e não pode ser desfeito.`
+    );
+    if (!ok) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await deleteDocument(doc.id);
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível excluir o documento.");
     } finally {
       setBusy(false);
     }
@@ -243,6 +264,11 @@ export function DocumentList({
                         Recusar
                       </button>
                     </>
+                  )}
+                  {deleteDocument && canWrite && (
+                    <button type="button" disabled={busy} onClick={() => handleDelete(doc)} className="text-xs text-red-500 hover:underline">
+                      Excluir
+                    </button>
                   )}
                 </div>
               </div>

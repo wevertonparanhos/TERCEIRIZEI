@@ -35,6 +35,7 @@ import {
   requestDocument,
   markRequestReceived,
   cancelRequest,
+  deleteDocument,
 } from "@/modules/documents/actions";
 
 const currencyFormatter = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -303,6 +304,7 @@ export default async function ClienteDetalhePage({ params }: { params: { id: str
                 .map((r) => ({ id: r.id, label: r.label }))}
               uploadNewDocument={uploadNewDocument}
               uploadNewVersion={uploadNewVersion}
+              deleteDocument={deleteDocument}
             />
           </div>
 

@@ -88,6 +88,7 @@ import {
   markRequestReceived,
   cancelRequest,
   requestDocumentApproval,
+  deleteDocument,
 } from "@/modules/documents/actions";
 
 const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -450,6 +451,7 @@ export default async function ProcessoDetalhePage({
                                   .map((r) => ({ id: r.id, label: r.label }))}
                                 uploadNewDocument={uploadNewDocument}
                                 uploadNewVersion={uploadNewVersion}
+                                deleteDocument={deleteDocument}
                               />
                               <DocumentRequests
                                 clientId={process.clientId}
