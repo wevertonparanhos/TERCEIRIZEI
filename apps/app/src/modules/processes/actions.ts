@@ -1358,7 +1358,18 @@ export async function markCommentsRead(processId: string) {
       where: { mentionedUserId: user.id, readAt: null, comment: { processId } },
       data: { readAt: new Date() },
     }),
+    // Abrir a tarefa também dá como lido o aviso de "pedido novo de cliente" (sino e selo da Área de Trabalho).
+    ...(process.requestedByClient
+      ? [
+          prisma.processRequestRead.upsert({
+            where: { processId_userId: { processId, userId: user.id } },
+            create: { processId, userId: user.id },
+            update: {},
+          }),
+        ]
+      : []),
   ]);
+  if (process.requestedByClient) revalidatePath("/", "layout"); // atualiza o sino e o selo do menu
 }
 
 // --- "Estou aqui" (presença manual, evita duplicar trabalho na equipe) ---

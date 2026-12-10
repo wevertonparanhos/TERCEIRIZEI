@@ -209,6 +209,7 @@ model User {
   remindersCreated   TaskReminder[] @relation("ReminderCreatedBy")
   remindersDone      TaskReminder[] @relation("ReminderDoneBy")
   commentReads       ProcessCommentRead[]
+  requestReads       ProcessRequestRead[]
   commentMentions    ProcessCommentMention[]
   processPresence    ProcessPresence[]
   createdImpediments  ProcessImpediment[] @relation("ImpedimentCreatedBy")
@@ -496,6 +497,19 @@ model ProcessPresence {
 
 // Marca até quando cada membro da equipe já viu os comentários de um processo —
 // usado só pra calcular "comentário do cliente não lido", não guarda o comentário em si.
+/// Quem já abriu um pedido novo de cliente: tira o aviso do sino (por usuário).
+model ProcessRequestRead {
+  processId String   @map("process_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  readAt    DateTime @default(now()) @map("read_at")
+
+  process Process @relation(fields: [processId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([processId, userId])
+  @@map("process_request_reads")
+}
+
 model ProcessCommentRead {
   processId  String   @map("process_id") @db.Uuid
   userId     String   @map("user_id") @db.Uuid
@@ -586,6 +600,7 @@ model Process {
   invoiceItems InvoiceItem[]
   comments     ProcessComment[]
   commentReads ProcessCommentRead[]
+  requestReads ProcessRequestRead[]
   impediments  ProcessImpediment[]
   assignees    ProcessAssignee[]
   portalRequest PortalRequest?

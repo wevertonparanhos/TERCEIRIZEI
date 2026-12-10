@@ -128,7 +128,7 @@ export default async function InternoLayout({ children }: { children: React.Reac
             : item.href === "/lembretes"
               ? reminderAttention
               : item.href === "/processos"
-                ? newRequests.count
+                ? newRequests.unreadCount
                 : undefined,
       })),
   })).filter((group) => group.items.length > 0);
@@ -147,8 +147,8 @@ export default async function InternoLayout({ children }: { children: React.Reac
   const unreadMentions = await prisma.processCommentMention.count({
     where: { mentionedUserId: user.id, readAt: null, comment: { process: { tenantId: user.tenantId } } },
   });
-  // O sino soma as menções não lidas e os pedidos novos de clientes ainda não iniciados.
-  const bellCount = unreadMentions + newRequests.count;
+  // O sino soma as menções não lidas e os pedidos novos de clientes que o usuário ainda não abriu (e seguem em "Não Iniciadas").
+  const bellCount = unreadMentions + newRequests.unreadCount;
 
   return (
     <div className="flex min-h-screen bg-bg">

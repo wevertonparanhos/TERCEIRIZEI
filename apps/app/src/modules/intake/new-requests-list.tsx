@@ -24,6 +24,7 @@ export function NewRequestsList({ requests }: { requests: NewClientRequests }) {
             >
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold text-ink">
+                  {r.unread && <span className="mr-2 rounded-full bg-red-500 px-1.5 py-0.5 align-middle text-[10px] font-bold uppercase text-white">novo</span>}
                   #{r.number} — {r.title}
                 </span>
                 <span className="block truncate text-xs text-muted">
